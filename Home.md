@@ -5,7 +5,8 @@ Browse wiki pages to see how to implement specific things in your projects
 
 ***
 # Basics
-===
+***
+
 LSCore follows `Domain Driven Design` and is separated in 4 different projects.
  - Contracts > used to define all types
  - Domain > used to handle logic
