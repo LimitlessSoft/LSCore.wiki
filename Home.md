@@ -1,6 +1,6 @@
-Welcome to the LSCore wiki!
+Welcome to the LSCore Wiki!
 
-Browse wiki pages to see how to implement specific things in your projects
+Explore our wiki pages to discover detailed guides on implementing specific features in your projects.
 
 # Basics
 
