@@ -10,7 +10,7 @@ LSCore adheres to Domain-Driven Design principles and is structured into four di
  - Repository > Implements database-driven logic for data storage and retrieval
  - Framework > Utilized within Web API projects for infrastructure and utilities
 
-To start with LSCore, reference `LSCore.Framework` and check `src/SampleApps/MinimalApi` project.
+To start with LSCore, reference `LSCore.Framework` (see example in `src/SampleApps/MinimalApi` project).
 
 In short, you would create minimal API project of yours (or use `dotnet new install LSMinimalApiTemplate` & `dotnet new LSMinimalApi -n "NameOfYourProject"` to create one using DDD template) and you would add some scanning options like this:
 ```
