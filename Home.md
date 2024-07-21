@@ -14,25 +14,4 @@ To start with LSCore, reference `LSCore.Framework` (see example in `src/SampleAp
 
 ***
 
-In short, you would create minimal API project of yours (or use `dotnet new install LSMinimalApiTemplate` & `dotnet new LSMinimalApi -n "NameOfYourProject"` to create one using DDD template) and you would add some scanning options like this:
-```
-    registry.Scan(x =>
-    {
-        x.TheCallingAssembly();
-        x.AssembliesAndExecutablesFromApplicationBaseDirectory((a) => a.GetName()!.Name!.StartsWith("YourProjectBaseNamespacePart"));
-        
-        x.WithDefaultConventions();
-        x.LSCoreServicesLamarScan();
-    });
-```
-
-which will scan for default Lamar conventions and also some additional inside `LSCoreServicesLamarScan`
-
-Now that you have setup the project, follow manager initialization as from Sample App to write controller EP logics and use some cool feature LSCore provide like:
- - LSCoreHandleExceptionMiddleware
- - LSCoreManagerBase<>
- - LSCoreValidatorBase<>
- - ILSCoreDtoMappers<,>
- - LSCoreEntity
- - LSCoreSortablePageableRequest
- - LSCoreSortedAndPagedResponse
+In short, you would create minimal API project of yours (or use `dotnet new install LSMinimalApiTemplate` & `dotnet new LSMinimalApi -n "NameOfYourProject"` to create one using DDD template) and you would... TBD
