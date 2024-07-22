@@ -1,4 +1,4 @@
-Adding `app.Use<HandleExceptionMiddleware>()` will add simple exceptions throwing mechanism to your application.
+Adding `app.Use<HandleExceptionMiddleware>()` right bellow `app.UseLSCoreDependencyInjection();` will add simple exceptions throwing mechanism to your application.
 
 You want to return 400 error from who know where in application? Just `throw new LSCoreBadRequestException()`. Want it with message? - `throw new LSCorebadRequestException("Some user friendly message")`
 
