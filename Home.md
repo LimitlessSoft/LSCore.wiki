@@ -10,7 +10,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
 
 ## Core features
  - Validators - Simplified way of validating objects (`yourObject.Validate()`)
- - Mappers - Simplified way of mapping two objects of different types (`yourObject.ToDto<SourceType, DestinationType>()`)
+ - Mappers - Simplified way of mapping two objects of different types (`yourObject.ToMapped<SourceType, DestinationType>()`)
  - API Exceptions throwing - Throw `LSCore` from anywhere and it will be translated to http response secure way (`throw new LSCoreBadRequestException("Some message")` > 404 with message in body)
  - UserPass Authentication - Simplified way to authenticate using Username & Password
  - Roles Authorization - Simplified way of authorization using Roles (can be combined with other authorization methods)
