@@ -1,3 +1,6 @@
+> [!IMPORTANT]  
+> This wiki is being updated as 9.1.0 version is being developed and so is not valid for currently available version.
+
 ## Welcome to the LSCore Wiki!
 
 This framework aims to simplify the development of .NET applications.
