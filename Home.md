@@ -13,3 +13,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
  - Roles Authorization - Simplified way of authorization using Roles (can be combined with other authorization methods)
  - Permissiosn Authorizatiom - Simplified way of authorization using Permissions (can be combined with other authorization methods)
  - API Key Authentication - simplified way of authenticating using API keys
+
+## How to learn
+I will try covering most cases using documentation, but if you are more of a practical learner, you can explore `~/src/SampleApps` at which I have implemented all the features in different applications. Usually you will find postman file with preset requests for each sample project.
+Projects you can run in separated solution of yours or you can open main `LSCore.sln` and find them there.
