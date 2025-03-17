@@ -28,3 +28,14 @@ app.UseLSCoreAuthUserPass<string>();
 app.MapControllers();
 app.Run();
 ```
+---
+In above example, `string` represents unique identifier type of authenticable entity (in this case User).
+
+`AuthManager` is class which inherits `LSCoreAuthUserPassManager<TEntityIdentifier>` class. You can even pass this class directly, however it is recommended to create your own class (shown bellow) or even add to some of your existing managers, so you can easily override any method if needed:
+```
+public class AuthManager(
+	ILSCoreAuthUserPassIdentityEntityRepository<string> userPassIdentityEntityRepository,
+	LSCoreAuthUserPassConfiguration configuration
+) : LSCoreAuthUserPassManager<string>(userPassIdentityEntityRepository, configuration);
+```
+
