@@ -43,6 +43,7 @@ public class AuthManager(
 ```
 
 `UserRepository` is repository layer class implementing `ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>`.
+
 ---
 Once you have implemented those things, you can simply catch `ILSCoreAuthPasswordManager<TEntityIdentifier>` using DI, and do something like this:
 ```
