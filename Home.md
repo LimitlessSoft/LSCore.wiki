@@ -20,4 +20,4 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
 I will try covering most cases using documentation, but if you are more of a practical learner, you can explore `~/src/SampleApps` at which I have implemented all the features in different applications.
 Projects you can run in separated solution of yours or you can open main `LSCore.sln` and find them there.
 
-Here is postman collection with predefined requests for all Sample Applications: [LSCore.postman_collection.json](https://github.com/user-attachments/files/19272562/LSCore.postman_collection.json)
+Here is postman collection with predefined requests for all Sample Applications: [LSCore.postman_collection.json](https://github.com/user-attachments/files/19439535/LSCore.postman_collection.json)
