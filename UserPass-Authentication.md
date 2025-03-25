@@ -6,9 +6,9 @@ Sample project can be found at: [Sample Apps](https://github.com/LimitlessSoft/L
 Simple implementation which will handle authentication along with refresh token flow for you.
 
 # Packages used
-[LSCore.Auth.UserPass.Contracts](https://www.nuget.org/packages/LSCore.Auth.UserPass.Contracts)
-[LSCore.Auth.UserPass.Domain](https://www.nuget.org/packages/LSCore.Auth.UserPass.Domain)
-[LSCore.Auth.UserPass.DependencyInjection](https://www.nuget.org/packages/LSCore.Auth.UserPass.DependencyInjection)
+> [LSCore.Auth.UserPass.Contracts](https://www.nuget.org/packages/LSCore.Auth.UserPass.Contracts)
+> [LSCore.Auth.UserPass.Domain](https://www.nuget.org/packages/LSCore.Auth.UserPass.Domain)
+> [LSCore.Auth.UserPass.DependencyInjection](https://www.nuget.org/packages/LSCore.Auth.UserPass.DependencyInjection)
 
 # How to implement
 Setting up your WebApplication, you should add `LSCoreAuthUserPass` to your services using `builder.AddLSCoreAuthUserPass<TEntityIdentifier, TAuthPasswordManager, TLSCoreIdentityRepository>(LSCoreAuthUserPassConfiguration)`
