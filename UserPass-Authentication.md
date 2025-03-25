@@ -13,7 +13,7 @@ Simple implementation which will handle authentication along with refresh token 
 # How to implement
 Setting up your WebApplication, you should add `LSCoreAuthUserPass` to your services using `builder.AddLSCoreAuthUserPass<TEntityIdentifier, TAuthPasswordManager, TLSCoreIdentityRepository>(LSCoreAuthUserPassConfiguration)`
 
-Adding it, you should use it after you start application using `app.UseLSCoreAuthUserPass<TEntityIdentifier>()`
+Once added, you should use it after you start application using `app.UseLSCoreAuthUserPass<TEntityIdentifier>()`
 
 Authentication flow will drop exceptions if user is not authenticated, so it is best to use `app.UseLSCoreExceptionsHandler()` as first middleware of your application so you do not have to handle them manually.
 
