@@ -1,0 +1,42 @@
+# Descriptios
+Used to simply register and use class mappers within your project.
+
+# How to implement
+Create mapper class implementing `ILSCoreMapper<TSource, TDestination>` and inside `ToMapped(TSource source)` map object to destination.
+Register mapper inside DI manually, using [Automatic IoC](https://github.com/LimitlessSoft/LSCore/wiki/Automatic-IoC) or initializing it manually, and call `var destination = source.ToMapped<TSource, TDestination>()`
+
+# Example inside API
+```
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.AddLSCoreDependencyInjection("MyProject");
+);
+var app = builder.Build();
+app.UseLSCoreDependencyInjection();;
+app.MapControllers();
+app.Run();
+```
+
+And inside code (In this example inside controller, but you can do it anywhere you can resolve DI)
+```
+public class SomeController()
+{
+    IActionResult SomeEndpoint(FirstClass first)
+    {
+        return first.ToMapped<FirstClass, SecondClass>();
+    }
+}
+```
+
+Somewhere within `MyProject` assembly, create mapper:
+```
+public class FirstClassSecondClassMapper : ILSCoreMapper<FirstClass, SecondClass>
+{
+    public SecondClass ToMapped(FirstClass source)
+    {
+        var sc = new SecondClass();
+        // Map object here
+        return sc;
+    }
+}
+```
