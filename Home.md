@@ -9,7 +9,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
  - Validators - Simplified way of validating objects (`yourObject.Validate()`)
  - Mappers - Simplified way of mapping two objects of different types (`yourObject.ToMapped<SourceType, DestinationType>()`)
  - API Exceptions throwing - Throw `LSCore` from anywhere and it will be translated to http response secure way (`throw new LSCoreBadRequestException("Some message")` > 404 with message in body)
- - UserPass Authentication - Simplified way to authenticate using Username & Password
+ - [UserPass Authentication](https://github.com/LimitlessSoft/LSCore/wiki/UserPass-Authentication) - Simplified way to authenticate using Username & Password
  - Roles Authorization - Simplified way of authorization using Roles (can be combined with other authorization methods)
  - Permissiosn Authorizatiom - Simplified way of authorization using Permissions (can be combined with other authorization methods)
  - API Key Authentication - simplified way of authenticating using API keys
