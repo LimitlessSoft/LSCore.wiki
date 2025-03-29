@@ -1,5 +1,9 @@
-# Descriptios
+# Description
 Used to simply register and use class mappers within your project.
+
+# Packages used
+ - [LSCore.Mapper.Contracts](https://www.nuget.org/packages/LSCore.Mapper.Contracts) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Mapper.Contracts?style=flat)
+ - [LSCore.Mapper.Domain](https://www.nuget.org/packages/LSCore.Mapper.Domain) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Mapper.Domain?style=flat)
 
 # How to implement
 Create mapper class implementing `ILSCoreMapper<TSource, TDestination>` and inside `ToMapped(TSource source)` map object to destination.
