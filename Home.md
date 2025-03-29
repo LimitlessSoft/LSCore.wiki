@@ -11,7 +11,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
  - [Exceptions Handler Middleware](https://github.com/LimitlessSoft/LSCore/wiki/Exceptions-Handler-Middleware) - Throw `LSCore` from anywhere and it will be translated to http response secure way (`throw new LSCoreBadRequestException("Some message")` > 404 with message in body)
  - [UserPass Authentication](https://github.com/LimitlessSoft/LSCore/wiki/UserPass-Authentication) - Simplified way to authenticate using Username & Password
  - [Roles Authorization](https://github.com/LimitlessSoft/LSCore/wiki/Roles-Authorization) - Simplified way of authorization using Roles (can be combined with other authorization methods)
- - Permissiosn Authorizatiom - Simplified way of authorization using Permissions (can be combined with other authorization methods)
+ - [Permissions Authorization](https://github.com/LimitlessSoft/LSCore/wiki/Permissions-Authorization) - Simplified way of authorization using Permissions (can be combined with other authorization methods)
  - [API Key Authentication](https://github.com/LimitlessSoft/LSCore/wiki/API-Key-Authentication) - simplified way of authenticating using API keys
  - [Automatic IoC](https://github.com/LimitlessSoft/LSCore/wiki/Automatic-IoC) - Simplified resolving services following default or custom conventions
  - Sorting & Paging - Simplified Sorting and Paging of Rest requests / responses
