@@ -57,3 +57,8 @@ Once you have implemented those things, you can simply catch `ILSCoreAuthPasswor
 public IActionResult Login([FromBody] LoginRequest request) =>
 	Ok(authPasswordManager.Authenticate(request.Username, request.Password)); // Will return you JWT access & refresh tokens
 ```
+
+# Sample apps
+Sample application implementing UserPass authentication can be found at [SampleApps/AuthUserPass](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthPassword/Sample.AuthUserPass.Api)
+
+Sample application implementing both Key & UserPass authentication can be found at [SampleApps/AuthCombined](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthCombined/Sample.AuthCombined.Api)
