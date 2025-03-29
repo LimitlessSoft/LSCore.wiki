@@ -10,7 +10,6 @@ Register mapper inside DI manually, using [Automatic IoC](https://github.com/Lim
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.AddLSCoreDependencyInjection("MyProject");
-);
 var app = builder.Build();
 app.UseLSCoreDependencyInjection();;
 app.MapControllers();
