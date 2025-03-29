@@ -1,4 +1,4 @@
-Are you still resolving your services, validators, repositories or similar classes manually? No need for that.
+Are you still resolving your services, validators, repositories or similar objects manually? No need for that.
 
 ```
 var builder = WebApplication.CreateBuilder(args);
