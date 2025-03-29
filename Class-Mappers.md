@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.AddLSCoreDependencyInjection("MyProject");
 var app = builder.Build();
-app.UseLSCoreDependencyInjection();;
+app.UseLSCoreDependencyInjection()
 app.MapControllers();
 app.Run();
 ```
