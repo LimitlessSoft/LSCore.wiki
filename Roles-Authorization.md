@@ -1,5 +1,12 @@
+# Description
 Given you have implemented authentication and you want to authorize given authenticated entity towards given resource, you can use Permission or Role (or combine both) authorization. This page explains how to implement Roles Authorization.
 
+# Packages used
+ - [LSCore.Auth.Role.Contracts](https://www.nuget.org/packages/LSCore.Auth.Role.Contracts) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Auth.Role.Contracts?style=flat)
+ - [LSCore.Auth.Role.Domain](https://www.nuget.org/packages/LSCore.Auth.Role.Domain) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Auth.Role.Domain?style=flat)
+ - [LSCore.Auth.Role.DependencyInjection](https://www.nuget.org/packages/LSCore.Auth.Role.DependencyInjection) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Auth.Role.DependencyInjection?style=flat)
+
+# Implementation
 ```
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
