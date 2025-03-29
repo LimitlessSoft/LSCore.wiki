@@ -16,7 +16,7 @@ app.MapControllers();
 app.Run();
 ```
 
-And inside code (In this example inside controller, but you can do it anywhere you can resolve DI)
+And inside code (In this example inside controller, but usually you would do this inside service layer)
 ```
 public class SomeController()
 {
