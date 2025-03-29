@@ -20,7 +20,7 @@ And inside code (In this example inside controller, but usually you would do thi
 ```
 public class SomeController()
 {
-    IActionResult SomeEndpoint(FirstClass first)
+    IActionResult SomeEndpoint([FromBody]FirstClass first)
     {
         return first.ToMapped<FirstClass, SecondClass>();
     }
