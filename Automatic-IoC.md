@@ -1,5 +1,10 @@
+# Description
 Are you still resolving your services, validators, repositories or similar objects manually? No need for that.
 
+# Packages used
+ - [LSCore.DependencyInjection](https://www.nuget.org/packages/LSCore.DependencyInjection) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.DependencyInjection?style=flat)
+
+# Implementation
 ```
 var builder = WebApplication.CreateBuilder(args);
 builder.AddLSCoreDependencyInjection("MyProject");
