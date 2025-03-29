@@ -14,3 +14,6 @@ app.Run();
 ```
 
 Additionally you can set `LSCoreAuthKeyConfiguration.AuthAll` to `true` so you do not need `[LSCoreAuth]` attribute above endpoints.
+
+# Sample App
+Sample application implementing Key Authentication can eb found at [SampleApps/Authkey](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthKey/Sample.AuthKey.Api)
