@@ -29,3 +29,6 @@ Explanation of generic types:
  - `UserRepository` is class implementing `ILSCoreAuthPermissionIdentityEntityRepository<string, UserPermission>`
 
 Given the implementation, you can add `[LSCoreAuthPermission<UserPermission>(UserPermission.ProductsEdit)]`. You can pass multiple permissions into constructor of given attribute, in which case by default it will require **all** mentioned permissions, however if you pass `false` as first parameter in given attribute constructor, it will require **any** listed permission.
+
+# Sample app
+Sample application implementing Permissions Authentication can be found at [SampleApp/AuthPermissions](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthPermission/Sample.AuthPermission.Api)
