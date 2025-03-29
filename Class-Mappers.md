@@ -42,3 +42,6 @@ public class FirstClassSecondClassMapper : ILSCoreMapper<FirstClass, SecondClass
 
 # Notes
 If you are using automatic IoC like used in this example, be careful since validators are registered as `Singleton`, meaning if you need some data from Transient/Scoped, you will not be able to do resolve those. If for some reason you need to fetch data inside mapper, use Factory pattern, resolving `Singleton` factory object.
+
+# Sample App
+Sample app implementing mappers can be found at [SampleApps/Mapper](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/Mapper/Sample.Mapper.Api)
