@@ -1,1 +1,16 @@
-TBD
+If you have a need to make your microservice or api accessible only by given API key, you can use this simple setup:
+
+```
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddControllers();
+builder.AddLSCoreAuthKey(
+	new LSCoreAuthKeyConfiguration { ValidKeys = ["ThisIsFirstValidKey", "ThisIsSecondValidKey"] }
+);
+var app = builder.Build();
+app.UseLSCoreExceptionsHandler();
+app.UseLSCoreAuthKey();
+app.MapControllers();
+app.Run();
+```
+
+Additionally you can set `LSCoreAuthKeyConfiguration.AuthAll` to `true` so you do not need `[LSCoreAuth]` attribute above endpoints.
