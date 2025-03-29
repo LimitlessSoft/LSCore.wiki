@@ -1,6 +1,10 @@
 # Description
 If you have a need to make your micro-service or api accessible only by given API key, you can use this simple setup:
 
+# Packages used
+ - [LSCore.Auth.Key.Contracts](https://www.nuget.org/packages/LSCore.Auth.Key.Contracts) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Auth.Key.Contracts?style=flat)
+ - [LSCore.Auth.Key.DependencyInjection](https://www.nuget.org/packages/LSCore.Auth.Key.DependencyInjection) ![NuGet Version](https://img.shields.io/nuget/v/LSCore.Auth.Key.DependencyInjection?style=flat)
+
 # Implementation
 ```
 var builder = WebApplication.CreateBuilder(args);
