@@ -17,3 +17,5 @@ Additionally you can set `LSCoreAuthKeyConfiguration.AuthAll` to `true` so you d
 
 # Sample App
 Sample application implementing Key Authentication can eb found at [SampleApps/Authkey](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthKey/Sample.AuthKey.Api)
+
+Sample application implementing both Key & UserPass authentication can be found at [SampleApps/AuthCombined](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthCombined/Sample.AuthCombined.Api)
