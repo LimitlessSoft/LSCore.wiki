@@ -13,7 +13,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
  - Roles Authorization - Simplified way of authorization using Roles (can be combined with other authorization methods)
  - Permissiosn Authorizatiom - Simplified way of authorization using Permissions (can be combined with other authorization methods)
  - API Key Authentication - simplified way of authenticating using API keys
- - Automatic IoC - Simplified resolving services following default or custom conventions
+ - [Automatic IoC](https://github.com/LimitlessSoft/LSCore/wiki/Automatic-IoC) - Simplified resolving services following default or custom conventions
  - Sorting & Paging - Simplified Sorting and Paging of Rest requests / responses
 
 ## How to learn
