@@ -28,3 +28,6 @@ Explanation of generic types:
  - `UserRepository` is class implementing `ILSCoreAuthRoleIdentityEntityRepository<string, UserRole>`
 
 Given the implementation, you can add `[LSCoreAuthRole<UserRole>(UserRole.Administrator)]`. You can pass multiple roles into constructor of given attribute, and you are handling its verification inside class implementing `ILSCoreAuthRoleIdentityEntityRepository<string, UserRole>`, method `IsInRole` where you can specify if you require `all` or at least one role.
+
+# Sample app
+Sample application implementing Roles Authorization can be found at [SampleApps/AuthRoles](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps/AuthRole/Sample.AuthRole.Api)
