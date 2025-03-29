@@ -1,5 +1,7 @@
-If you have a need to make your microservice or api accessible only by given API key, you can use this simple setup:
+# Description
+If you have a need to make your micro-service or api accessible only by given API key, you can use this simple setup:
 
+# Implementation
 ```
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
