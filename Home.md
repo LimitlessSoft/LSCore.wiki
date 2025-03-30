@@ -14,7 +14,7 @@ Its core principles are **Simplicity** and **Abstraction**. To that end, feature
  - [Permissions Authorization](https://github.com/LimitlessSoft/LSCore/wiki/Permissions-Authorization) - Simplified way of authorization using Permissions (can be combined with other authorization methods)
  - [API Key Authentication](https://github.com/LimitlessSoft/LSCore/wiki/API-Key-Authentication) - simplified way of authenticating using API keys
  - [Automatic IoC](https://github.com/LimitlessSoft/LSCore/wiki/Automatic-IoC) - Simplified resolving services following default or custom conventions
- - [Sorting & Pagination](Sorting and Pagination) - Simplified Sorting and Pagination of Rest requests / responses
+ - [Sorting & Pagination](https://github.com/LimitlessSoft/LSCore/wiki/Sorting-and-Pagination) - Simplified Sorting and Pagination of Rest requests / responses
 
 ## How to learn
 I will try covering most cases using documentation, but if you are more of a practical learner, you can explore `~/src/SampleApps` at which I have implemented all the features in different applications.
