@@ -29,3 +29,6 @@ Exceptions to throw:
  - throw new LSCoreForbiddenException() > will be translated to 403
  - throw new LSCoreNotFoundException() > will be translated to 404
  - throw new LSCoreInternalException() > will be translated to 500
+
+# Sample app
+Pick any sample app from [SampleApps](https://github.com/LimitlessSoft/LSCore/tree/main/src/SampleApps), most of them implement this behavior.
