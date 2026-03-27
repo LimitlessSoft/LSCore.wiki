@@ -1,0 +1,429 @@
+# LSCore Repository -- Internal Documentation
+
+This document covers the internal architecture, design decisions, and extension points of the LSCore Repository module. It is intended for contributors and developers working on the framework itself.
+
+## Project Structure
+
+```
+src/LSCore.Repository/
+  LSCore.Repository.Contracts/          # Interfaces and base entity class (NuGet: LSCore.Repository.Contracts)
+    ILSCoreEntityBase.cs                # Minimal entity interface (Id only)
+    ILSCoreEntity.cs                    # Full entity interface with audit fields
+    LSCoreEntity.cs                     # Concrete base entity class
+    ILSCoreRepositoryBase.cs            # Repository CRUD interface
+    ILSCoreEntityMap.cs                 # Entity mapping interface
+    ILSCoreDbContext.cs                 # Minimal DbContext interface
+    LSCore.Repository.Contracts.csproj
+
+  LSCore.Repository/                    # Implementations (NuGet: LSCore.Repository)
+    LSCoreRepositoryBase.cs             # Repository implementation
+    LSCoreEntityMap.cs                  # Entity mapping base class
+    LSCoreDbContext.cs                  # DbContext base class
+    LSCoreExtensions.cs                 # AddMap extension method
+    LSCore.Repository.csproj
+```
+
+## Dependency Graph
+
+```
+LSCore.Repository
+  -> LSCore.Repository.Contracts
+  -> LSCore.Exceptions
+       (provides LSCoreNotFoundException)
+
+LSCore.Repository.Contracts
+  -> Microsoft.EntityFrameworkCore 9.0.0
+  -> Microsoft.Extensions.Configuration.Abstractions 9.0.0
+```
+
+The Contracts package takes a dependency on `Microsoft.EntityFrameworkCore` because `ILSCoreEntityMap` references `EntityTypeBuilder<TEntity>` from EF Core's `Microsoft.EntityFrameworkCore.Metadata.Builders` namespace. The `ILSCoreDbContext` interface also references `DbSet<T>`.
+
+## Contracts vs. Implementations
+
+The split into two packages serves a clear purpose:
+
+- **LSCore.Repository.Contracts** -- contains everything a consumer needs to *define* entities, repository interfaces, and entity map interfaces. A domain/service layer project can reference this package alone so it can work with `ILSCoreRepositoryBase<T>` and `LSCoreEntity` without pulling in the full EF Core implementation.
+- **LSCore.Repository** -- contains the concrete implementations that require EF Core. This is referenced only by the actual data access project (the one that registers the DbContext and repositories in DI).
+
+This separation allows the classic "depend on abstractions, not on concretions" approach. Service layers can depend on `ILSCoreRepositoryBase<Product>` without knowing anything about EF Core.
+
+---
+
+## LSCoreRepositoryBase Internals
+
+Source: `/src/LSCore.Repository/LSCore.Repository/LSCoreRepositoryBase.cs`
+
+### Constructor
+
+```csharp
+public class LSCoreRepositoryBase<TEntity>(ILSCoreDbContext dbContext)
+    : ILSCoreRepositoryBase<TEntity>
+    where TEntity : LSCoreEntity
+```
+
+Uses C# 12 primary constructor syntax. The `dbContext` parameter is captured and used throughout the class without being stored as a separate field. The generic constraint `where TEntity : LSCoreEntity` (not the interface `ILSCoreEntity`) ensures the repository works with the concrete base class.
+
+### Read Operations
+
+```csharp
+public virtual TEntity Get(long id) => GetOrDefault(id) ?? throw new LSCoreNotFoundException();
+
+public virtual TEntity? GetOrDefault(long id) =>
+    dbContext.Set<TEntity>().FirstOrDefault(x => x.IsActive && x.Id == id);
+
+public virtual IQueryable<TEntity> GetMultiple() =>
+    dbContext.Set<TEntity>().Where(x => x.IsActive);
+```
+
+Key behaviors:
+
+- **All reads filter on `IsActive`**. There is no built-in way to query soft-deleted records through the base repository. If a consumer needs access to inactive records, they must override these methods or query the `DbSet` directly.
+- `Get` delegates to `GetOrDefault` and throws `LSCoreNotFoundException` (from `LSCore.Exceptions`) on null. This means the not-found check is centralized in `GetOrDefault`.
+- `GetMultiple` returns `IQueryable`, not `IEnumerable`. This allows consumers to compose additional LINQ filters before execution, keeping queries efficient.
+
+### Insert Operations
+
+```csharp
+public virtual void Insert(TEntity entity) => Insert([entity]);
+
+public virtual void Insert(IEnumerable<TEntity> entities)
+{
+    var lsCoreEntities = entities.ToList();
+
+    foreach (var entity in lsCoreEntities)
+    {
+        entity.CreatedAt = DateTime.UtcNow;
+        entity.IsActive = true;
+    }
+
+    dbContext.Set<TEntity>().AddRange(lsCoreEntities);
+    dbContext.SaveChanges();
+}
+```
+
+- The single-entity overload delegates to the batch overload using a collection expression (`[entity]`).
+- `CreatedAt` is always overwritten to `DateTime.UtcNow` regardless of any value the caller may have set.
+- `IsActive` is always forced to `true` on insert.
+- `CreatedBy` is **not** set automatically -- the caller must set it before calling `Insert`.
+- `SaveChanges()` is called immediately. There is no unit-of-work batching across multiple repository calls.
+
+### Update Operations
+
+```csharp
+public virtual void Update(TEntity entity) => Update([entity]);
+
+public virtual void Update(IEnumerable<TEntity> entities)
+{
+    var lsCoreEntities = entities.ToList();
+
+    foreach (var entity in lsCoreEntities)
+        entity.UpdatedAt = DateTime.UtcNow;
+
+    dbContext.Set<TEntity>().UpdateRange(lsCoreEntities);
+    dbContext.SaveChanges();
+}
+```
+
+- Same delegation pattern: single routes to batch.
+- Only `UpdatedAt` is set automatically. `UpdatedBy` must be set by the caller.
+- Uses EF Core's `UpdateRange`, which marks all properties as modified.
+
+### UpdateOrInsert
+
+```csharp
+public virtual void UpdateOrInsert(TEntity entity)
+{
+    if (entity.Id == 0)
+        Insert(entity);
+    else
+        Update(entity);
+}
+```
+
+Uses `Id == 0` as the heuristic for "this is a new entity." This works because `long` defaults to `0` and database-generated IDs will always be non-zero after insert.
+
+### Soft Delete
+
+```csharp
+public virtual void SoftDelete(long id) => SoftDelete(Get(id));
+public virtual void SoftDelete(TEntity entity) => SoftDelete([entity]);
+public virtual void SoftDelete(IEnumerable<long> ids) =>
+    SoftDelete(dbContext.Set<TEntity>().Where(x => ids.Contains(x.Id)));
+
+public virtual void SoftDelete(IEnumerable<TEntity> entities)
+{
+    foreach (var entity in entities)
+    {
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.IsActive = false;
+    }
+
+    dbContext.SaveChanges();
+}
+```
+
+- Soft delete sets `IsActive = false` and updates `UpdatedAt`.
+- The `SoftDelete(long id)` overload calls `Get(id)`, which throws `LSCoreNotFoundException` if the record does not exist or is already inactive. This means you cannot soft-delete an already-soft-deleted record through this path.
+- The `SoftDelete(IEnumerable<long> ids)` overload queries the DbSet directly by ID without filtering on `IsActive`. This means it **can** soft-delete already-inactive records (it queries `Where(x => ids.Contains(x.Id))` without the `IsActive` check). This is an intentional difference -- the batch-by-IDs path is used for bulk operations where re-deactivating is harmless.
+- `UpdatedBy` is not set automatically during soft delete.
+
+### Hard Delete
+
+```csharp
+public virtual void HardDelete(long id) => HardDelete(Get(id));
+public virtual void HardDelete(TEntity entity) => HardDelete([entity]);
+public virtual void HardDelete(IEnumerable<long> ids) =>
+    HardDelete(dbContext.Set<TEntity>().Where(x => ids.Contains(x.Id)));
+
+public virtual void HardDelete(IEnumerable<TEntity> entities)
+{
+    dbContext.Set<TEntity>().RemoveRange(entities);
+    dbContext.SaveChanges();
+}
+```
+
+- Permanently removes records. No soft-delete flag, no undo.
+- Same pattern as soft delete for ID resolution: single ID goes through `Get()` (throws if not found), batch IDs go through direct DbSet query.
+
+---
+
+## LSCoreEntityMap Internals
+
+Source: `/src/LSCore.Repository/LSCore.Repository/LSCoreEntityMap.cs`
+
+```csharp
+public abstract class LSCoreEntityMap<TEntity> : ILSCoreEntityMap<TEntity>
+    where TEntity : class, ILSCoreEntity
+{
+    private bool SuppressDefaultMapping { get; set; } = false;
+    public abstract Action<EntityTypeBuilder<TEntity>> Mapper { get; }
+
+    protected LSCoreEntityMap() { }
+
+    protected LSCoreEntityMap(bool suppressDefaultMapping)
+    {
+        SuppressDefaultMapping = suppressDefaultMapping;
+    }
+
+    public EntityTypeBuilder<TEntity> Map(EntityTypeBuilder<TEntity> entityTypeBuilder)
+    {
+        if (SuppressDefaultMapping == false)
+            MapDefaultFields(entityTypeBuilder);
+
+        Mapper(entityTypeBuilder);
+
+        return entityTypeBuilder;
+    }
+
+    private void MapDefaultFields(EntityTypeBuilder<TEntity> entityTypeBuilder)
+    {
+        entityTypeBuilder.HasKey(x => x.Id);
+        entityTypeBuilder.Property(x => x.CreatedAt).IsRequired();
+        entityTypeBuilder.Property(x => x.IsActive).IsRequired();
+        entityTypeBuilder.Property(x => x.UpdatedAt).IsRequired(false);
+        entityTypeBuilder.Property(x => x.UpdatedBy).IsRequired(false);
+    }
+}
+```
+
+### How Mapping Works
+
+1. The `Map` method is called (either directly via `new MyMap().Map` or via the `AddMap` extension).
+2. If `SuppressDefaultMapping` is `false` (the default), `MapDefaultFields` runs first, configuring the standard `LSCoreEntity` fields.
+3. Then the abstract `Mapper` action runs, applying entity-specific configuration.
+4. The `EntityTypeBuilder` is returned, allowing further chaining if needed.
+
+### Default Field Mappings
+
+| Field | Configuration |
+|-------|--------------|
+| `Id` | `HasKey(x => x.Id)` -- primary key |
+| `CreatedAt` | `IsRequired()` |
+| `IsActive` | `IsRequired()` |
+| `UpdatedAt` | `IsRequired(false)` -- nullable |
+| `UpdatedBy` | `IsRequired(false)` -- nullable |
+
+Note that `CreatedBy` is **not** mapped in `MapDefaultFields`. This means EF Core's conventions will handle it (typically mapped as a required `long` column). If you need a different configuration for `CreatedBy`, you must configure it in your `Mapper` override.
+
+### Suppressing Default Mapping
+
+Passing `true` to the `suppressDefaultMapping` constructor parameter skips `MapDefaultFields` entirely. This gives full control when the standard mapping does not fit (for example, a composite key, or a different primary key type). When suppressed, the consumer is responsible for mapping all fields, including `Id`, `CreatedAt`, `IsActive`, `UpdatedAt`, and `UpdatedBy`.
+
+### Generic Constraint Difference
+
+The `LSCoreEntityMap<TEntity>` constraint is `where TEntity : class, ILSCoreEntity`, while `LSCoreRepositoryBase<TEntity>` constrains to `where TEntity : LSCoreEntity` (the concrete class). This means entity maps technically accept any class implementing `ILSCoreEntity`, but repositories require the `LSCoreEntity` base class. In practice, entities should always extend `LSCoreEntity` to work with both.
+
+---
+
+## LSCoreDbContext Internals
+
+Source: `/src/LSCore.Repository/LSCore.Repository/LSCoreDbContext.cs`
+
+```csharp
+public abstract class LSCoreDbContext<TContext>(DbContextOptions<TContext> options)
+    : DbContext(options), ILSCoreDbContext
+    where TContext : DbContext;
+```
+
+This is intentionally minimal. It:
+
+1. Extends `DbContext` (EF Core's base class), passing through `DbContextOptions<TContext>`.
+2. Implements `ILSCoreDbContext`, which is satisfied by `DbContext`'s existing `Set<T>()` and `SaveChanges()` methods.
+3. Uses the self-referencing generic pattern (`TContext : DbContext`) so that `DbContextOptions<TContext>` correctly resolves to the concrete context type at registration time.
+
+### Entity Map Discovery
+
+LSCoreDbContext does **not** automatically discover or apply entity maps. The consuming DbContext must override `OnModelCreating` and apply maps explicitly:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+
+    // Option A: Pass the Map method directly
+    modelBuilder.Entity<Product>(new ProductMap().Map);
+
+    // Option B: Use the AddMap extension
+    modelBuilder.Entity<Product>().AddMap(new ProductMap());
+}
+```
+
+This is a deliberate design choice -- explicit configuration over magic. There is no assembly scanning, no marker interfaces for auto-discovery, and no `IEntityTypeConfiguration<T>` integration. Each entity map must be manually wired in `OnModelCreating`.
+
+---
+
+## Extension Methods
+
+Source: `/src/LSCore.Repository/LSCore.Repository/LSCoreExtensions.cs`
+
+```csharp
+public static class LSCoreExtensions
+{
+    public static EntityTypeBuilder<TEntity> AddMap<TEntity>(
+        this EntityTypeBuilder<TEntity> entityTypeBuilder,
+        ILSCoreEntityMap<TEntity> map
+    )
+        where TEntity : class => map.Map(entityTypeBuilder);
+}
+```
+
+`AddMap` is syntactic sugar. It calls `map.Map(entityTypeBuilder)` and returns the builder. The two approaches to applying a map are functionally identical:
+
+```csharp
+// These are equivalent:
+modelBuilder.Entity<Product>(new ProductMap().Map);
+modelBuilder.Entity<Product>().AddMap(new ProductMap());
+```
+
+The `AddMap` variant is slightly more readable when chaining or when the map instantiation is more complex.
+
+---
+
+## Design Decisions
+
+### Why ILSCoreDbContext instead of depending on DbContext directly
+
+`LSCoreRepositoryBase` depends on `ILSCoreDbContext`, not on `DbContext` or `LSCoreDbContext`. This:
+
+- Keeps the repository testable. You can mock `ILSCoreDbContext` without needing a real EF Core `DbContext`.
+- Allows alternate implementations (for example, an in-memory context for testing that does not inherit from `DbContext`).
+- Enforces a minimal surface area -- the repository only needs `Set<T>()` and `SaveChanges()`.
+
+### Why SaveChanges in every operation
+
+Each `Insert`, `Update`, `SoftDelete`, and `HardDelete` calls `SaveChanges()` immediately. This trades off unit-of-work batching for simplicity:
+
+- Every operation is self-contained and atomic at the repository level.
+- Consumers do not need to remember to call `SaveChanges()`.
+- The tradeoff is that cross-repository transactions require explicit `DbContext` transaction management outside the repository pattern.
+
+### Why LSCoreEntity is a class, not just an interface
+
+The repository generic constraint is `where TEntity : LSCoreEntity` (class), not `where TEntity : ILSCoreEntity` (interface). This ensures:
+
+- All entities share the exact same property implementations (no risk of mismatched property behavior).
+- EF Core can reliably track inheritance hierarchies.
+- The `new` keyword on `ILSCoreEntity.Id` (which shadows `ILSCoreEntityBase.Id`) is resolved cleanly through the concrete class.
+
+### Why entity maps are not auto-discovered
+
+Requiring explicit `OnModelCreating` wiring instead of assembly-scanning:
+
+- Makes the configuration explicit and auditable. You can read `OnModelCreating` and know exactly what is mapped.
+- Avoids hidden performance costs from reflection-based scanning on startup.
+- Avoids surprises when maps from referenced assemblies are unexpectedly picked up.
+
+### Why two entity interfaces (ILSCoreEntityBase and ILSCoreEntity)
+
+`ILSCoreEntityBase` provides the absolute minimum contract (just `Id`). `ILSCoreEntity` extends it with audit and soft-delete fields. This separation allows:
+
+- Other parts of the framework to work with any entity that has an `Id`, without requiring audit fields.
+- Future entity types that do not need soft-delete or audit tracking (though the current `LSCoreRepositoryBase` requires `LSCoreEntity`).
+
+---
+
+## Extending the Repository Layer
+
+### Adding a new base repository method
+
+To add a method available to all repositories, you have two options:
+
+**Option A: Extend `ILSCoreRepositoryBase` and `LSCoreRepositoryBase`** -- requires modifying the framework itself. Add the method signature to the interface and the implementation to the base class.
+
+**Option B: Create an intermediate base class** -- does not require framework changes:
+
+```csharp
+public abstract class AppRepositoryBase<TEntity>(ILSCoreDbContext dbContext)
+    : LSCoreRepositoryBase<TEntity>(dbContext)
+    where TEntity : LSCoreEntity
+{
+    public virtual int Count()
+    {
+        return GetMultiple().Count();
+    }
+
+    public virtual bool Exists(long id)
+    {
+        return GetOrDefault(id) != null;
+    }
+}
+```
+
+Then derive your repositories from `AppRepositoryBase<T>` instead of `LSCoreRepositoryBase<T>`.
+
+### Adding async support
+
+The current repository base is synchronous. To add async operations:
+
+1. Define a new interface (e.g., `ILSCoreAsyncRepositoryBase<TEntity>`) with async method signatures.
+2. Create a new base class that wraps the same `ILSCoreDbContext` but uses `await dbContext.Set<T>().FirstOrDefaultAsync(...)`, etc.
+3. You will need to extend `ILSCoreDbContext` with `Task<int> SaveChangesAsync(CancellationToken)` or depend on `DbContext` directly.
+
+### Customizing the entity base
+
+If you need additional standard fields (e.g., `TenantId` for multi-tenancy), create an intermediate entity class:
+
+```csharp
+public class AppEntity : LSCoreEntity
+{
+    public long TenantId { get; set; }
+}
+```
+
+Then extend `LSCoreEntityMap<T>` to map the additional field by default, and have your repositories constrain to `AppEntity` instead of `LSCoreEntity`.
+
+### Adding global query filters
+
+EF Core supports global query filters. You can add them in your `OnModelCreating`:
+
+```csharp
+protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+
+    modelBuilder.Entity<Product>().HasQueryFilter(x => x.IsActive);
+    modelBuilder.Entity<Product>().AddMap(new ProductMap());
+}
+```
+
+Note that `LSCoreRepositoryBase` already filters on `IsActive` in its read methods, so adding a global query filter would create a double filter. If you use global query filters, consider overriding the read methods to remove the manual `IsActive` check.

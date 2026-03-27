@@ -1,0 +1,341 @@
+# LSCore Project Structure
+
+This document provides a detailed map of the repository layout, each project's purpose, inter-project dependencies, naming conventions, and file organization patterns.
+
+---
+
+## Directory Layout
+
+```
+LSCore/
+|-- .github/
+|   +-- workflows/
+|       +-- pack-and-publish-nuget.yml    # CI/CD: pack and publish all NuGet packages
+|
+|-- docs/
+|   |-- internal/                         # Internal/contributor documentation
+|   +-- public/                           # Public-facing module documentation
+|
+|-- src/
+|   |-- LSCore.ApiClient/                 # REST API client module
+|   |   |-- LSCore.ApiClient.Rest/
+|   |   +-- LSCore.ApiClient.Rest.DependencyInjection/
+|   |
+|   |-- LSCore.Auth/                      # Authentication and authorization modules
+|   |   |-- LSCore.Auth.Contracts/        # Shared auth contracts
+|   |   |-- LSCore.Auth.Key.Contracts/
+|   |   |-- LSCore.Auth.Key.DependencyInjection/
+|   |   |-- LSCore.Auth.Permission.Contracts/
+|   |   |-- LSCore.Auth.Permission.Domain/
+|   |   |-- LSCore.Auth.Permission.DependencyInjection/
+|   |   |-- LSCore.Auth.Role.Contracts/
+|   |   |-- LSCore.Auth.Role.Domain/
+|   |   |-- LSCore.Auth.Role.DependencyInjection/
+|   |   |-- LSCore.Auth.UserPass.Contracts/
+|   |   |-- LSCore.Auth.UserPass.Domain/
+|   |   +-- LSCore.Auth.UserPass.DependencyInjection/
+|   |
+|   |-- LSCore.Build/                     # Aggregator project for build verification
+|   |
+|   |-- LSCore.Common/                    # Shared utilities
+|   |   |-- LSCore.Common.Contracts/
+|   |   +-- LSCore.Common.Extensions/
+|   |
+|   |-- LSCore.DependencyInjection/       # Convention-based DI scanner
+|   |
+|   |-- LSCore.Exceptions/               # Exception types and middleware
+|   |   |-- LSCore.Exceptions/
+|   |   +-- LSCore.Exceptions.DependencyInjection/
+|   |
+|   |-- LSCore.Logging/                  # Logging configuration
+|   |
+|   |-- LSCore.Mapper/                   # Object mapping
+|   |   |-- LSCore.Mapper.Contracts/
+|   |   +-- LSCore.Mapper.Domain/
+|   |
+|   |-- LSCore.Repository/               # Generic repository with EF Core
+|   |   |-- LSCore.Repository.Contracts/
+|   |   +-- LSCore.Repository/
+|   |
+|   |-- LSCore.SortAndPage/              # Sorting and pagination
+|   |   |-- LSCore.SortAndPage.Contracts/
+|   |   +-- LSCore.SortAndPage.Domain/
+|   |
+|   |-- LSCore.Validation/               # Request validation (FluentValidation)
+|   |   |-- LSCore.Validation.Contracts/
+|   |   +-- LSCore.Validation.Domain/
+|   |
+|   +-- SampleApps/                       # Example applications
+|       |-- AuthCombined/
+|       |-- AuthKey/
+|       |-- AuthPassword/
+|       |-- AuthPermission/
+|       |-- AuthRole/
+|       |-- Mapper/
+|       |-- SortAndPage/
+|       |-- Validation/
+|       +-- Sample.ValidationWithRepository.Api/
+|
+|-- tools/
+|   +-- version-upgrade/                  # Node.js tool for synchronized version bumps
+|       |-- package.json
+|       |-- version-upgrade.config
+|       |-- version-upgrade.js
+|       +-- version-upgrade.sh
+|
+|-- .csharpierrc                          # CSharpier code formatter configuration
+|-- LSCore.sln                            # Visual Studio solution file
+|-- LSCore.sln.DotSettings               # ReSharper/Rider settings (LS abbreviation)
+|-- LICENSE
++-- README.md
+```
+
+---
+
+## Project Descriptions
+
+### Core Infrastructure
+
+| Project | Purpose |
+|---|---|
+| **LSCore.DependencyInjection** | Convention-based assembly scanner that auto-registers services (transient for interface matching, singleton for mappers and validators). Provides `Container.ServiceProvider` static locator. Depends on `Microsoft.Extensions.DependencyInjection.Abstractions` and `Microsoft.Extensions.Hosting.Abstractions`. |
+| **LSCore.Exceptions** | Exception type hierarchy mapping to HTTP status codes: `LSCoreBadRequestException` (400), `LSCoreUnauthenticatedException` (401), `LSCoreForbiddenException` (403), `LSCoreNotFoundException` (404), `LSCoreInternalException` (500). No external dependencies. |
+| **LSCore.Exceptions.DependencyInjection** | ASP.NET Core middleware (`LSCoreExceptionsHandleMiddleware`) that catches LSCore exceptions and sets HTTP response status codes. References `Microsoft.AspNetCore.App`. |
+| **LSCore.Logging** | Extension method `AddLSCoreLogging()` that configures console and debug log providers on `WebApplicationBuilder`. References `Microsoft.AspNetCore.App`. |
+| **LSCore.Build** | Aggregator project that references every publishable LSCore package. Used to verify that the entire solution compiles. Not published to NuGet. Always built in Release configuration. |
+
+### Common Utilities
+
+| Project | Purpose |
+|---|---|
+| **LSCore.Common.Contracts** | Shared data types such as `LSCoreIdRequest`. No dependencies. |
+| **LSCore.Common.Extensions** | Utility extension methods: `DefaultValueType`, `EnumExtensions`. No dependencies. |
+
+### Authentication and Authorization
+
+| Project | Purpose |
+|---|---|
+| **LSCore.Auth.Contracts** | Shared auth contracts: `ILSCoreAuthEntity`, `LSCoreAuthAttribute`, `LSCoreAuthConfiguration`, `LSCoreAuthContextEntity`, `LSCoreJwt`, `LSCoreAuthClaims` constants. Depends on `Microsoft.AspNetCore.Authentication`. |
+| **LSCore.Auth.Key.Contracts** | API-key auth interfaces: `ILSCoreAuthKeyProvider`, `LSCoreAuthKeyConfiguration`, `LSCoreAuthKeyHeaders`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
+| **LSCore.Auth.Key.DependencyInjection** | Middleware and DI wiring for API-key authentication: `LSCoreAuthKeyMiddleware`, `DummyLSCoreAuthKeyProvider`, `Extensions.AddLSCoreAuthKey()` / `UseLSCoreAuthKey()`. |
+| **LSCore.Auth.UserPass.Contracts** | Username/password auth interfaces: `ILSCoreAuthUserPassManager<TEntityIdentifier>`, `ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>`, `LSCoreAuthUserPassConfiguration`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
+| **LSCore.Auth.UserPass.Domain** | JWT-based username/password authentication using BCrypt password hashing. Implements `ILSCoreAuthUserPassManager<T>`. Depends on `BCrypt.Net-Next` and `System.IdentityModel.Tokens.Jwt`. |
+| **LSCore.Auth.UserPass.DependencyInjection** | DI wiring and middleware for UserPass auth: `LSCoreAuthUserPassMiddleware`, `Extensions.AddLSCoreAuthUserPass<>()` / `UseLSCoreAuthUserPass<>()`. Configures JWT Bearer authentication. Depends on `Microsoft.AspNetCore.Authentication.JwtBearer`. |
+| **LSCore.Auth.Role.Contracts** | Role-based auth interfaces: `ILSCoreAuthRoleEntity`, `ILSCoreAuthRoleIdentityEntityRepository`, `ILSCoreAuthRoleManager`, `LSCoreAuthRoleAttribute`. |
+| **LSCore.Auth.Role.Domain** | Implementation of `ILSCoreAuthRoleManager`. |
+| **LSCore.Auth.Role.DependencyInjection** | Middleware and DI wiring for role-based authorization. |
+| **LSCore.Auth.Permission.Contracts** | Permission-based auth interfaces: `ILSCoreAuthPermissionEntity`, `ILSCoreAuthPermissionIdentityEntityRepository`, `ILSCoreAuthPermissionManager`, `LSCoreAuthPermissionAttribute`. |
+| **LSCore.Auth.Permission.Domain** | Implementation of `ILSCoreAuthPermissionManager`. |
+| **LSCore.Auth.Permission.DependencyInjection** | Middleware and DI wiring for permission-based authorization. |
+
+### Data Access
+
+| Project | Purpose |
+|---|---|
+| **LSCore.Repository.Contracts** | Repository interfaces and base entity types: `ILSCoreRepositoryBase<TEntity>`, `ILSCoreDbContext`, `ILSCoreEntity`, `ILSCoreEntityBase`, `ILSCoreEntityMap`, `LSCoreEntity` (base class with `Id`, `IsActive`, `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`). Depends on Entity Framework Core 9.0.0. |
+| **LSCore.Repository** | Generic repository implementation: `LSCoreRepositoryBase<TEntity>` with CRUD, soft-delete, and hard-delete. `LSCoreDbContext`, `LSCoreEntityMap`, extension methods. Depends on `LSCore.Repository.Contracts` and `LSCore.Exceptions`. |
+
+### Object Mapping
+
+| Project | Purpose |
+|---|---|
+| **LSCore.Mapper.Contracts** | Mapper interface: `ILSCoreMapper<TSource, TDestination>` with `ToMapped()` method. No dependencies. |
+| **LSCore.Mapper.Domain** | Extension methods `ToMapped<TSource, TDestination>()` and `ToMappedList<>()` that resolve mapper implementations via the DI container. Depends on `LSCore.Mapper.Contracts` and `LSCore.DependencyInjection`. |
+
+### Validation
+
+| Project | Purpose |
+|---|---|
+| **LSCore.Validation.Contracts** | Validator interface `ILSCoreValidator<TRequest>`, `LSCoreValidationMessageAttribute`, and extension methods for validation messages from enums. No external dependencies. |
+| **LSCore.Validation.Domain** | `LSCoreValidatorBase<TRequest>` (extends FluentValidation's `AbstractValidator<T>`), and the `Validate<T>()` extension method that resolves validators via DI and throws `LSCoreBadRequestException` on failure. Depends on FluentValidation and `LSCore.DependencyInjection`. |
+
+### Sorting and Pagination
+
+| Project | Purpose |
+|---|---|
+| **LSCore.SortAndPage.Contracts** | Request/response models: `LSCoreSortableRequest<TSortColumn>`, `LSCoreSortableAndPageableRequest<TSortColumn>`, `LSCoreSortedAndPagedResponse<T>`, `LSCoreSortRule<T>`, `LSCorePaginationData`. IQueryable extension methods. No external dependencies. |
+| **LSCore.SortAndPage.Domain** | `ToSortedAndPagedResponse<>()` extension methods on `IQueryable<T>` that apply sorting, pagination, and optional mapping. Depends on Contracts. |
+
+### REST API Client
+
+| Project | Purpose |
+|---|---|
+| **LSCore.ApiClient.Rest** | Abstract `LSCoreApiClient` base class for making HTTP calls to microservices, with built-in API-key header support and status-code-to-exception mapping. Depends on `LSCore.Auth.Key.Contracts` and `LSCore.Exceptions`. |
+| **LSCore.ApiClient.Rest.DependencyInjection** | DI wiring for the REST API client. References `Microsoft.AspNetCore.App`. |
+
+### Sample Applications
+
+| Project | Demonstrates |
+|---|---|
+| **Sample.AuthKey.Api** | API-key authentication |
+| **Sample.AuthKeyProvider.Api** | API-key provider implementation |
+| **Sample.AuthUserPass.Api** | Username/password JWT authentication |
+| **Sample.AuthRole.Api** | Role-based authorization |
+| **Sample.AuthPermission.Api** | Permission-based authorization |
+| **Sample.AuthCombined.Api** | Combining Key + UserPass authentication |
+| **Sample.Mapper.Api** | Object mapping with `ILSCoreMapper` |
+| **Sample.Validation.Api** | Request validation with `LSCoreValidatorBase` |
+| **Sample.ValidationWithRepository.Api** | Validation combined with repository |
+| **Sample.SortAndPage.Api** | Sorting and pagination |
+
+---
+
+## Project Dependency Map
+
+### Core Dependencies (what most modules depend on)
+
+```
+LSCore.Exceptions       -- used by Repository, Auth.*, ApiClient
+LSCore.Auth.Contracts   -- used by all Auth.* sub-modules
+LSCore.DependencyInjection -- used by Mapper.Domain, Validation.Domain
+```
+
+### Module-Internal Dependencies
+
+Each module that follows the three-layer pattern has this internal structure:
+
+```
+*.DependencyInjection --> *.Contracts
+                      --> *.Domain (if exists)
+
+*.Domain              --> *.Contracts
+
+*.Contracts           --> (external/shared only)
+```
+
+### External NuGet Dependencies
+
+| Package | Used By |
+|---|---|
+| `Microsoft.AspNetCore.Authentication` (2.3.0) | LSCore.Auth.Contracts |
+| `Microsoft.AspNetCore.Authentication.JwtBearer` (9.0.2) | LSCore.Auth.UserPass.DependencyInjection |
+| `BCrypt.Net-Next` (4.0.3) | LSCore.Auth.UserPass.Domain |
+| `System.IdentityModel.Tokens.Jwt` (8.6.0) | LSCore.Auth.UserPass.Domain |
+| `Microsoft.EntityFrameworkCore` (9.0.0) | LSCore.Repository.Contracts |
+| `Microsoft.Extensions.Configuration.Abstractions` (9.0.0) | LSCore.Repository.Contracts |
+| `Microsoft.Extensions.DependencyInjection.Abstractions` (9.0.0) | LSCore.DependencyInjection |
+| `Microsoft.Extensions.Hosting.Abstractions` (9.0.0) | LSCore.DependencyInjection |
+| FluentValidation (via `AbstractValidator<T>`) | LSCore.Validation.Domain |
+| Newtonsoft.Json | LSCore.Validation.Domain |
+
+Framework references to `Microsoft.AspNetCore.App` are used by: Auth DI packages, Exceptions DI, Logging, ApiClient DI.
+
+---
+
+## Naming Conventions
+
+### Project Naming
+
+- **Root module**: `LSCore.{ModuleName}` (e.g., `LSCore.Logging`)
+- **Contracts sub-project**: `LSCore.{ModuleName}.Contracts`
+- **Domain sub-project**: `LSCore.{ModuleName}.Domain`
+- **DI sub-project**: `LSCore.{ModuleName}.DependencyInjection`
+- **Nested sub-modules**: `LSCore.{Module}.{SubModule}.{Layer}` (e.g., `LSCore.Auth.UserPass.Domain`)
+
+### Namespace Naming
+
+Namespaces follow project names exactly:
+
+```csharp
+namespace LSCore.Auth.UserPass.Domain;
+namespace LSCore.Validation.Contracts;
+namespace LSCore.DependencyInjection;
+```
+
+### Type Naming
+
+- Interfaces: `ILSCore{Feature}` (e.g., `ILSCoreMapper`, `ILSCoreRepositoryBase`, `ILSCoreAuthKeyProvider`)
+- Base classes: `LSCore{Feature}Base` (e.g., `LSCoreValidatorBase`, `LSCoreRepositoryBase`)
+- Entity classes: `LSCore{Feature}` (e.g., `LSCoreEntity`, `LSCoreJwt`)
+- Exceptions: `LSCore{HttpStatus}Exception` (e.g., `LSCoreBadRequestException`, `LSCoreNotFoundException`)
+- Attributes: `LSCore{Feature}Attribute` (e.g., `LSCoreAuthAttribute`, `LSCoreValidationMessageAttribute`)
+- Extension classes: `Extensions` (within the module namespace)
+- Configuration classes: `LSCore{Feature}Configuration` (e.g., `LSCoreAuthUserPassConfiguration`)
+- Middleware: `LSCore{Feature}Middleware` (e.g., `LSCoreExceptionsHandleMiddleware`, `LSCoreAuthKeyMiddleware`)
+- DI extension classes: `Extensions` (provides `Add*()` and `Use*()` methods)
+
+### DI Extension Method Naming
+
+- Registration: `AddLSCore{Feature}()` or `AddLSCore{Feature}<TGenericParams>()`
+- Middleware activation: `UseLSCore{Feature}()` or `UseLSCore{Feature}<TGenericParams>()`
+
+### Abbreviation Policy
+
+The ReSharper/Rider settings (`LSCore.sln.DotSettings`) declare `LS` as an accepted abbreviation to avoid naming warnings.
+
+---
+
+## File Organization Patterns
+
+### Contracts Projects
+
+Contracts projects contain interface files, one per file, named after the interface:
+
+```
+LSCore.Auth.UserPass.Contracts/
+    ILSCoreAuthUserPassEntity.cs
+    ILSCoreAuthUserPassIdentityEntityRepository.cs
+    ILSCoreAuthUserPassManager.cs
+    LSCoreAuthUserPassConfiguration.cs
+```
+
+### Domain Projects
+
+Domain projects contain implementations and extension methods:
+
+```
+LSCore.Auth.UserPass.Domain/
+    LSCoreAuthUserPassManager.cs       <-- implements interface
+    LSCoreAuthUserPassHelpers.cs       <-- private helpers
+```
+
+### DependencyInjection Projects
+
+DI projects follow a consistent pattern:
+
+```
+LSCore.Auth.UserPass.DependencyInjection/
+    Extensions.cs                      <-- Add*() and Use*() methods
+    LSCoreAuthUserPassMiddleware.cs     <-- ASP.NET Core middleware
+```
+
+### NuGet Packaging Files
+
+Every publishable project's `.csproj` includes:
+
+```xml
+<None Include="..\..\LICENSE">
+  <Pack>True</Pack>
+  <PackagePath>\</PackagePath>
+</None>
+<Content Include="..\..\README.md">
+  <Pack>True</Pack>
+  <PackagePath>\</PackagePath>
+</Content>
+```
+
+This ensures each NuGet package ships with the license and README.
+
+---
+
+## Solution Organization
+
+The Visual Studio solution uses solution folders to group related projects:
+
+| Solution Folder | Contains |
+|---|---|
+| `LSCore.Auth` | All auth sub-module projects |
+| `LSCore.Auth.UserPass` | Nested under LSCore.Auth: UserPass Contracts/Domain/DI |
+| `LSCore.Auth.Key` | Nested under LSCore.Auth: Key Contracts/DI |
+| `LSCore.Auth.Role` | Nested under LSCore.Auth: Role Contracts/Domain/DI |
+| `LSCore.Auth.Permission` | Nested under LSCore.Auth: Permission Contracts/Domain/DI |
+| `LSCore.Validation` | Validation Contracts/Domain |
+| `LSCore.Mapper` | Mapper Contracts/Domain |
+| `LSCore.SortAndPage` | SortAndPage Contracts/Domain |
+| `LSCore.Repository` | Repository Contracts/Implementation |
+| `LSCore.ApiClient` | ApiClient Rest/DI |
+| `LSCore.Exceptions` | Exceptions/DI |
+| `LSCore.Common` | Common Contracts/Extensions |
+| `SampleApps` | All sample applications (with sub-folders per sample) |
+
+Top-level projects (not in solution folders): `LSCore.DependencyInjection`, `LSCore.Build`, `LSCore.Logging`.
