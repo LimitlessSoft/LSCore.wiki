@@ -346,6 +346,46 @@ The tool will:
 
 ---
 
+## Updating the Wiki
+
+LSCore documentation is split across two GitHub wikis:
+
+| Wiki | Visibility | Content | URL |
+|---|---|---|---|
+| **LSCore** (private) | Repo members only | Architecture, internals, contributing, build/release | https://github.com/LimitlessSoft/LSCore/wiki |
+| **LSCore-docs** (public) | Everyone | Usage docs, getting started, API reference, samples | https://github.com/LimitlessSoft/LSCore-docs/wiki |
+
+### How to Edit
+
+Both wikis are Git repos. Clone, edit, commit, push:
+
+```bash
+# Private wiki
+git clone git@github.com:LimitlessSoft/LSCore.wiki.git
+cd LSCore.wiki
+# edit files...
+git add -A && git commit -m "Update X docs" && git push
+
+# Public wiki
+git clone git@github.com:LimitlessSoft/LSCore-docs.wiki.git
+cd LSCore-docs.wiki
+# edit files...
+git add -A && git commit -m "Update X docs" && git push
+```
+
+### Keeping Wikis in Sync
+
+Every time you update the private wiki, consider whether the change also affects the public wiki. Common cases:
+
+- **New module added** -- add internal docs to private wiki AND public usage docs to public wiki
+- **API change** (renamed method, changed signature, new parameter) -- update both the internal implementation docs and the public usage docs
+- **Architecture or convention change** -- update private wiki; if it changes how consumers use the library, update public wiki too
+- **Bug fix or internal refactor with no API change** -- private wiki only
+
+When in doubt, update both. The public wiki should always reflect what consumers need to know.
+
+---
+
 ## Communication
 
 - **GitHub Discussions**: For feature requests, questions, and release planning.
