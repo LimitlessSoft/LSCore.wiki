@@ -5,17 +5,17 @@
 ---
 
 **Architecture**
-- [Architecture Overview](Internal-Architecture)
-- [Project Structure](Internal-Project-Structure)
-- [Contributing](Internal-Contributing)
-- [Build and Release](Internal-Build-and-Release)
-- [Dependency Injection](Internal-Dependency-Injection)
+- [Architecture Overview](Architecture)
+- [Project Structure](Project-Structure)
+- [Contributing](Contributing)
+- [Build and Release](Build-and-Release)
+- [Dependency Injection](Dependency-Injection)
 
 **Module Internals**
-- [Auth](Internal-Auth)
-- [Repository](Internal-Repository)
-- [Validation](Internal-Validation)
-- [Exceptions](Internal-Exceptions)
-- [API Client](Internal-API-Client)
-- [Mapper](Internal-Mapper)
-- [Sort and Page](Internal-Sort-and-Page)
+- [Auth](Auth)
+- [Repository](Repository)
+- [Validation](Validation)
+- [Exceptions](Exceptions)
+- [API Client](API-Client)
+- [Mapper](Mapper)
+- [Sort and Page](Sort-and-Page)
