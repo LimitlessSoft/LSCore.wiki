@@ -115,10 +115,10 @@ LSCore/
 
 | Project | Purpose |
 |---|---|
-| **LSCore.Auth.Contracts** | Shared auth contracts: `ILSCoreAuthEntity`, `LSCoreAuthAttribute`, `LSCoreAuthConfiguration`, `LSCoreAuthContextEntity`, `LSCoreJwt`, `LSCoreAuthClaims` constants. Depends on `Microsoft.AspNetCore.Authentication`. |
+| **LSCore.Auth.Contracts** | Shared auth contracts: `ILSCoreAuthEntity`, `LSCoreAuthAttribute`, `LSCoreAuthConfiguration`, `LSCoreAuthContextEntity`, `LSCoreJwt`, `LSCoreAuthClaims` / `LSCoreAuthTokenTypes` constants. Depends on `Microsoft.AspNetCore.Authentication`. |
 | **LSCore.Auth.Key.Contracts** | API-key auth interfaces: `ILSCoreAuthKeyProvider`, `LSCoreAuthKeyConfiguration`, `LSCoreAuthKeyHeaders`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
 | **LSCore.Auth.Key.DependencyInjection** | Middleware and DI wiring for API-key authentication: `LSCoreAuthKeyMiddleware`, `DummyLSCoreAuthKeyProvider`, `Extensions.AddLSCoreAuthKey()` / `UseLSCoreAuthKey()`. |
-| **LSCore.Auth.UserPass.Contracts** | Username/password auth interfaces: `ILSCoreAuthUserPassManager<TEntityIdentifier>`, `ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>`, `LSCoreAuthUserPassConfiguration`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
+| **LSCore.Auth.UserPass.Contracts** | Username/password auth interfaces: `ILSCoreAuthUserPassManager<TEntityIdentifier>`, `ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>`, `LSCoreAuthUserPassConfiguration`, `LSCoreAuthUserPassTokenValidation` (the `TokenValidationParameters` shared by the bearer handler and the refresh flow). Depends on `LSCore.Auth.Contracts`, `LSCore.Exceptions` and `Microsoft.IdentityModel.Tokens`. |
 | **LSCore.Auth.UserPass.Domain** | JWT-based username/password authentication using BCrypt password hashing. Implements `ILSCoreAuthUserPassManager<T>`. Depends on `BCrypt.Net-Next`, `Microsoft.Extensions.Logging.Abstractions` and `System.IdentityModel.Tokens.Jwt`. |
 | **LSCore.Auth.UserPass.DependencyInjection** | DI wiring and middleware for UserPass auth: `LSCoreAuthUserPassMiddleware`, `Extensions.AddLSCoreAuthUserPass<>()` / `UseLSCoreAuthUserPass<>()`. Configures JWT Bearer authentication. Depends on `Microsoft.AspNetCore.Authentication.JwtBearer`. |
 | **LSCore.Auth.Role.Contracts** | Role-based auth interfaces: `ILSCoreAuthRoleEntity`, `ILSCoreAuthRoleIdentityEntityRepository`, `ILSCoreAuthRoleManager`, `LSCoreAuthRoleAttribute`. |
@@ -212,6 +212,7 @@ Each module that follows the three-layer pattern has this internal structure:
 | `BCrypt.Net-Next` (4.0.3) | LSCore.Auth.UserPass.Domain |
 | `Microsoft.Extensions.Logging.Abstractions` (9.0.2) | LSCore.Auth.UserPass.Domain |
 | `System.IdentityModel.Tokens.Jwt` (8.6.0) | LSCore.Auth.UserPass.Domain |
+| `Microsoft.IdentityModel.Tokens` (8.6.0) | LSCore.Auth.UserPass.Contracts |
 | `Microsoft.EntityFrameworkCore` (9.0.0) | LSCore.Repository.Contracts |
 | `Microsoft.Extensions.Configuration.Abstractions` (9.0.0) | LSCore.Repository.Contracts |
 | `Microsoft.Extensions.DependencyInjection.Abstractions` (9.0.0) | LSCore.DependencyInjection |
@@ -278,6 +279,7 @@ LSCore.Auth.UserPass.Contracts/
     ILSCoreAuthUserPassIdentityEntityRepository.cs
     ILSCoreAuthUserPassManager.cs
     LSCoreAuthUserPassConfiguration.cs
+    LSCoreAuthUserPassTokenValidation.cs
 ```
 
 ### Domain Projects

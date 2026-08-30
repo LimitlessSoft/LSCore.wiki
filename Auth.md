@@ -119,28 +119,64 @@ Request arrives
 
 ## JWT Creation and Validation
 
+> The token layout below is what **10.0.0** issues. Earlier versions minted the access
+> and refresh tokens through one identical code path, which made a refresh token a fully
+> valid bearer credential for its whole 7-day lifetime
+> ([#172](https://github.com/LimitlessSoft/LSCore/issues/172)). Tokens issued by earlier
+> versions are rejected by 10.0.0.
+
+### Token Types
+
+Both tokens are signed with the same key, so two things separate them:
+
+| | Access token | Refresh token |
+|---|---|---|
+| `ls:token_type` claim | `access` | `refresh` |
+| `aud` | `configuration.Audience` | `configuration.RefreshAudience`, i.e. `{Audience}:refresh` |
+| Lifetime | `AccessTokenExpirationMinutes` (default 30) | `RefreshTokenExpirationDays` (default 7) |
+| Accepted as a bearer credential | yes | **no** |
+| Accepted by `Refresh()` | no | yes |
+
+The claim name and its values are constants in `LSCore.Auth.Contracts`:
+`LSCoreAuthClaims.TokenType`, `LSCoreAuthTokenTypes.Access` / `.Refresh`.
+
 ### Token Creation (in `LSCoreAuthUserPassManager<TEntityIdentifier>`)
 
-The `GenerateJwt` method creates tokens with:
+`GenerateJwt(identifier, tokenType, audience, expirationInterval)` creates tokens with:
 
 1. **Signing**: `SymmetricSecurityKey` from the `SecurityKey` config, using `HmacSha256`.
 2. **Claims**:
    - `sub` (Subject) -- `identifier.ToString()`
    - `jti` (JWT ID) -- `Guid.NewGuid().ToString()` for uniqueness
    - `ls:identifier` -- Custom claim containing the entity identifier (used by middleware to populate auth context)
+   - `ls:token_type` -- `access` or `refresh`, see above
 3. **Expiration**: `DateTime.Now.Add(expirationInterval)` -- uses local time, not UTC.
-4. **Issuer/Audience**: From `LSCoreAuthUserPassConfiguration`.
+4. **Issuer**: From `LSCoreAuthUserPassConfiguration`. **Audience**: passed per token type.
 
 The `JwtSecurityTokenHandler.WriteToken()` serializes the token.
 
-### Token Validation (in `Extensions.AddLSCoreAuthUserPass`)
+`IssueTokens(identifier)` is the only place a pair is minted: it generates the access token,
+generates the refresh token, persists the refresh token through
+`repository.SetRefreshToken(identifier, refreshToken)`, and returns the `LSCoreJwt`. Both
+`Authenticate` and `Refresh` end there, so **every issued pair rotates the persisted refresh
+token**.
 
-JWT validation is configured via ASP.NET Core's `AddJwtBearer()` with these `TokenValidationParameters`:
+### Token Validation
+
+`LSCoreAuthUserPassTokenValidation` (in `LSCore.Auth.UserPass.Contracts`) builds the
+`TokenValidationParameters` for both paths, so the bearer handler and the refresh flow cannot
+drift apart:
+
+| Factory | Used by | `ValidAudience` |
+|---|---|---|
+| `CreateAccessTokenParameters(configuration)` | `AddJwtBearer()` in `Extensions.AddLSCoreAuthUserPass` | `configuration.Audience` |
+| `CreateRefreshTokenParameters(configuration)` | `LSCoreAuthUserPassManager.Refresh` | `configuration.RefreshAudience` |
+
+Everything else is identical between the two:
 
 | Parameter | Value |
 |-----------|-------|
 | `ValidIssuer` | From config |
-| `ValidAudience` | From config |
 | `IssuerSigningKey` | `SymmetricSecurityKey` from config `SecurityKey` |
 | `RequireExpirationTime` | `true` |
 | `ClockSkew` | From config `TokenSkew` (default 5 min) |
@@ -148,6 +184,18 @@ JWT validation is configured via ASP.NET Core's `AddJwtBearer()` with these `Tok
 | `ValidateAudience` | `true` |
 | `ValidateLifetime` | `true` |
 | `ValidateIssuerSigningKey` | `true` |
+
+On top of the parameters, `AddLSCoreAuthUserPass` installs a `JwtBearerEvents.OnTokenValidated`
+handler that calls `context.Fail(...)` unless `ls:token_type` is exactly `access`.
+
+A refresh token presented as a bearer token is therefore rejected twice over, and either layer
+alone is enough:
+
+- **Audience** -- the refresh audience is not the API audience, so `ValidateAudience` fails.
+  This holds even for a bearer handler a consumer configured themselves from
+  `configuration.Audience`.
+- **Token type claim** -- the `OnTokenValidated` check fails anything not typed `access`,
+  including pre-10.0.0 tokens, which carry no `ls:token_type` at all.
 
 ### Authentication Flow
 
@@ -165,13 +213,54 @@ Authenticate(identifier, password)
     |                                              throw LSCoreForbiddenException
     |       SaltParseException --> throw LSCoreForbiddenException
     |
-    +-- GenerateJwt(identifier, AccessTokenExpirationMinutes)  --> accessToken
-    +-- GenerateJwt(identifier, RefreshTokenExpirationDays)    --> refreshToken
-    |
-    +-- repository.SetRefreshToken(identifier, refreshToken)
-    |
-    +-- return LSCoreJwt { AccessToken, RefreshToken }
+    +-- IssueTokens(entity.Identifier)
+            |
+            +-- GenerateJwt(identifier, access,  Audience,        AccessTokenExpirationMinutes)
+            +-- GenerateJwt(identifier, refresh, RefreshAudience, RefreshTokenExpirationDays)
+            +-- repository.SetRefreshToken(identifier, refreshToken)
+            +-- return LSCoreJwt { AccessToken, RefreshToken }
 ```
+
+### Refresh Flow
+
+```
+Refresh(refreshToken)
+    |
+    +-- JwtSecurityTokenHandler.ValidateToken(refreshToken, CreateRefreshTokenParameters(config))
+    |       SecurityTokenException / ArgumentException --> throw LSCoreForbiddenException
+    |
+    +-- ls:token_type == "refresh"?
+    |       no --> throw LSCoreForbiddenException
+    |
+    +-- Read ls:identifier, convert via TypeDescriptor
+    |       missing or not convertible --> throw LSCoreForbiddenException
+    |
+    +-- Look up entity via repository.GetOrDefault(identifier)
+    |       null --> throw LSCoreForbiddenException
+    |
+    +-- entity.RefreshToken equals the presented token?
+    |   (CryptographicOperations.FixedTimeEquals, so the comparison is constant time)
+    |       no --> throw LSCoreForbiddenException
+    |
+    +-- IssueTokens(entity.Identifier)   -- rotates the persisted refresh token
+```
+
+The stored-value comparison is what gives rotation and revocation their teeth: a refresh token
+that was already exchanged no longer matches what is persisted, so replaying it fails.
+
+Note that the presented token is compared against the persisted one, not merely validated. An
+implementation of `SetRefreshToken` that drops the value on the floor makes every `Refresh` call
+fail, by design.
+
+### Revocation
+
+`RevokeRefreshToken(identifier)` calls `repository.SetRefreshToken(identifier, null)`. This is
+why `SetRefreshToken` takes a `string?`. A `null` persisted value never matches a presented
+token, so `Refresh` fails from then on and the entity has to authenticate with credentials
+again.
+
+Access tokens already handed out stay valid until they expire -- there is no token blacklist --
+so `AccessTokenExpirationMinutes` is what bounds the window after a revocation.
 
 ### Password Hashing
 
@@ -276,7 +365,7 @@ The auth system uses two exception types from `LSCore.Exceptions`:
 | Exception | HTTP Status | When Thrown |
 |-----------|-------------|-------------|
 | `LSCoreUnauthenticatedException` | 401 Unauthorized | Missing or invalid credentials when `BreakOnFailedAuth` is true. Unauthenticated access to protected endpoints. |
-| `LSCoreForbiddenException` | 403 Forbidden | Password mismatch during authentication. Role check failure. Permission check failure. User not found during auth. |
+| `LSCoreForbiddenException` | 403 Forbidden | Password mismatch during authentication. Role check failure. Permission check failure. User not found during auth. Refresh token that is invalid, expired, not of type `refresh`, or not the one currently persisted for the entity (rotated or revoked). |
 
 These exceptions are handled by `LSCoreExceptionsHandleMiddleware` (from `LSCore.Exceptions.DependencyInjection`), which should be registered in the pipeline to convert them into appropriate HTTP responses.
 
