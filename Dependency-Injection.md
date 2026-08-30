@@ -6,9 +6,9 @@ The `LSCore.DependencyInjection` package is the central service registration hub
 
 | Package | Version | Dependencies |
 |---|---|---|
-| `LSCore.DependencyInjection` | 9.1.4.1 | `Microsoft.Extensions.DependencyInjection.Abstractions` 9.0.0, `Microsoft.Extensions.Hosting.Abstractions` 9.0.0 |
+| `LSCore.DependencyInjection` | 10.0.0 | `Microsoft.Extensions.DependencyInjection.Abstractions` 10.0.11, `Microsoft.Extensions.Hosting.Abstractions` 10.0.11 |
 
-Targets **.NET 9.0**.
+Targets **.NET 10.0**.
 
 ---
 

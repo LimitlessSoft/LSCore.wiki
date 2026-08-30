@@ -25,7 +25,7 @@ LSCore.Mapper.Contracts   (standalone, zero project references)
 LSCore.Mapper.Domain  -->  LSCore.DependencyInjection
 ```
 
-`LSCore.Mapper.Contracts` has no project or package references beyond the .NET 9.0 SDK. This is deliberate -- consumer projects that only need to define mapper implementations can reference `Contracts` without pulling in the DI infrastructure.
+`LSCore.Mapper.Contracts` has no project or package references beyond the .NET 10.0 SDK. This is deliberate -- consumer projects that only need to define mapper implementations can reference `Contracts` without pulling in the DI infrastructure.
 
 `LSCore.Mapper.Domain` references both `Contracts` and `LSCore.DependencyInjection`. It provides the runtime extension methods (`ToMapped`, `ToMappedList`) that resolve mapper instances from the DI container.
 

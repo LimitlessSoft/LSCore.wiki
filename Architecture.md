@@ -1,6 +1,6 @@
 # LSCore Architecture
 
-This document describes the high-level architecture, module structure, and design principles behind LSCore -- a collection of .NET 9.0 libraries that simplify building ASP.NET Core APIs.
+This document describes the high-level architecture, module structure, and design principles behind LSCore -- a collection of .NET 10.0 libraries that simplify building ASP.NET Core APIs.
 
 ---
 
@@ -213,7 +213,7 @@ The static `Container.ServiceProvider` enables extension-method-based APIs (e.g.
 
 ## NuGet Package Organization
 
-All packages share a synchronized version number (currently **9.1.4.1**) and target **.NET 9.0**. Each publishable package includes:
+All packages share a synchronized version number (currently **10.0.0**) and target **.NET 10.0**. Each publishable package includes:
 
 - `RepositoryUrl` pointing to `https://github.com/LimitlessSoft/LSCore`
 - A `LICENSE` file

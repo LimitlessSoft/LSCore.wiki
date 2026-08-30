@@ -12,7 +12,7 @@ LSCore.Auth.<Mechanism>.Domain            Business logic (managers, helpers)
 LSCore.Auth.<Mechanism>.DependencyInjection   Middleware, DI extensions
 ```
 
-All packages target .NET 9.0 and use `LSCore.Exceptions` for standardized error handling.
+All packages target .NET 10.0 and use `LSCore.Exceptions` for standardized error handling.
 
 ---
 
@@ -459,7 +459,7 @@ Reference the Contracts project, Domain project, and `Microsoft.AspNetCore.App` 
 ### 5. Package metadata
 
 Set the `.csproj` with:
-- `TargetFramework`: `net9.0`
+- `TargetFramework`: `net10.0`
 - `Version`: Match the current LSCore version
 - `RepositoryUrl`: `https://github.com/LimitlessSoft/LSCore`
 - Include `LICENSE` and `README.md` in the package

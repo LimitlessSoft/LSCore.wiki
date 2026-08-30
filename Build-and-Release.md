@@ -47,15 +47,16 @@ A Node.js tool that bumps the `<Version>` element in every `.csproj` file under 
 |---|---|
 | `version-upgrade.js` | Main script. Parses `.csproj` XML, updates `<Version>`, writes files back, then runs the shell script. |
 | `version-upgrade.sh` | Post-update shell script. Stages all changes and creates a git commit with the message `"Version upgrade to {version}"`. |
-| `version-upgrade.config` | JSON file tracking the current version. Example: `{"currentVersion":"9.1.4"}` |
+| `version-upgrade.config` | JSON file tracking the current version. Example: `{"currentVersion":"10.0.0"}` |
 | `package.json` | Node.js dependencies. Requires `fast-xml-parser` (^4.4.0). |
 
 ### How It Works
 
 1. Reads `version-upgrade.config` to determine the current version.
 2. Computes the next version:
-   - **Patch bump** (default): increments the third segment (`9.1.4` becomes `9.1.5`).
-   - **Minor bump** (`--upgrade-minor` flag): increments the second segment and resets patch to zero (`9.1.4` becomes `9.2.0`).
+   - **Patch bump** (default): increments the third segment (`10.0.0` becomes `10.0.1`).
+   - **Minor bump** (`--upgrade-minor` flag): increments the second segment and resets patch to zero (`10.0.0` becomes `10.1.0`).
+   - **Major bump** (`--upgrade-major` flag): increments the first segment and resets the rest (`10.0.0` becomes `11.0.0`). The major tracks the targeted .NET version, so a major bump is never routine -- see [Major Releases](#major-releases).
 3. Recursively finds every `.csproj` file under `src/` in directories starting with `LSCore`.
 4. Parses each `.csproj` as XML, sets `Project.PropertyGroup.Version` to the new version, and writes it back.
 5. Updates `version-upgrade.config` with the new version.
@@ -71,11 +72,14 @@ cd tools/version-upgrade
 # Install dependencies (first time only)
 npm install
 
-# Patch bump (e.g., 9.1.4 -> 9.1.5)
+# Patch bump (e.g., 10.0.0 -> 10.0.1)
 node version-upgrade.js
 
-# Minor bump (e.g., 9.1.4 -> 9.2.0)
+# Minor bump (e.g., 10.0.0 -> 10.1.0)
 node version-upgrade.js --upgrade-minor
+
+# Major bump (e.g., 10.0.0 -> 11.0.0)
+node version-upgrade.js --upgrade-major
 ```
 
 ### Version Format
@@ -90,7 +94,7 @@ Each LSCore project is an independent NuGet package. The `.csproj` files include
 
 ```xml
 <PropertyGroup>
-    <Version>9.1.4.1</Version>
+    <Version>10.0.0</Version>
     <RepositoryUrl>https://github.com/LimitlessSoft/LSCore</RepositoryUrl>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
@@ -144,3 +148,26 @@ Hotfix versions use a fourth version segment (e.g., `9.1.4.1`). These are applie
 4. Open a PR, merge, pack, and publish.
 
 The `version-upgrade.config` file is **not** updated for hotfix releases -- it continues tracking the three-segment base version.
+
+### Major Releases
+
+The major number tracks the targeted .NET version (`10.x.x` -> `net10.0`), so a major release is a
+retarget of the whole solution rather than a bigger bump. `node version-upgrade.js --upgrade-major`
+handles the version itself; everything around it has to land first, as ordinary PRs into the
+advance branch:
+
+- retarget `<TargetFramework>` in every `.csproj` under `src/` and in `tests/Directory.Build.props`;
+- move the `Microsoft.*` packages onto the matching wave and refresh the third-party ones;
+- bump `dotnet-version` in every workflow under `.github/workflows/`, and the base image tags in
+  the sample app Dockerfiles;
+- re-approve `tests/LSCore.Architecture.Tests/ApprovedApi/*.verified.txt` if the framework or a
+  dependency moved the public surface;
+- call out the consumer-visible breaks in the release notes.
+
+The architecture tests enforce most of this: they fail if a `.csproj` is left on the old framework,
+if a runtime-aligned `Microsoft.*` package is off the target major, if a workflow installs the wrong
+SDK, or if a sample Dockerfile still names the old base image tag.
+
+Never hand-edit `version-upgrade.config` to fake a major bump -- it corrupts the recorded version
+history, and hand-editing the csprojs instead publishes at the wrong version if one is missed.
+

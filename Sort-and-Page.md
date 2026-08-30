@@ -24,7 +24,7 @@ The module is split into two assemblies:
 - **Contracts** -- Zero external dependencies. Contains everything needed to define requests, responses, and build (but not execute) sorted/paged queries. This package can be referenced by API contract libraries, shared DTOs, or anywhere that should not take a dependency on EF Core or other data-access concerns.
 - **Domain** -- Depends on Contracts. Contains `ToSortedAndPagedResponse`, which actually executes the query (calls `.Count()`, `.ToList()`) and returns a populated response object.
 
-Both target `net9.0` with nullable reference types and implicit usings enabled.
+Both target `net10.0` with nullable reference types and implicit usings enabled.
 
 ---
 

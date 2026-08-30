@@ -241,4 +241,4 @@ Returning RFC 9457 `application/problem+json` would change every error body cons
 Exceptions like 400 and 404 represent normal, expected outcomes (bad input, missing resources). Logging them at `Error` level would create noise. Only unknown/unexpected exceptions (the `default` branch) are logged, since those indicate a genuine problem that needs investigation.
 
 **Why split into two packages?**
-Domain and application layers should be able to throw LSCore exceptions without depending on ASP.NET Core. The `LSCore.Exceptions` package has zero framework dependencies beyond `net9.0`. The `LSCore.Exceptions.DependencyInjection` package depends on `Microsoft.AspNetCore.App` and is only needed by the host/startup project.
+Domain and application layers should be able to throw LSCore exceptions without depending on ASP.NET Core. The `LSCore.Exceptions` package has zero framework dependencies beyond `net10.0`. The `LSCore.Exceptions.DependencyInjection` package depends on `Microsoft.AspNetCore.App` and is only needed by the host/startup project.

@@ -8,7 +8,7 @@ This guide covers everything needed to set up a development environment, underst
 
 ### Prerequisites
 
-- **.NET 9.0 SDK** -- all projects target `net9.0`
+- **.NET 10.0 SDK** -- all projects target `net10.0`
 - **Node.js** -- required for the version-upgrade tool (`tools/version-upgrade/`)
 - **Visual Studio 2022 (17.6+)** or **JetBrains Rider** or **VS Code with C# Dev Kit**
 - **Git**
@@ -150,14 +150,14 @@ Each project needs a `.csproj` with the standard metadata. Use an existing proje
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RepositoryUrl>https://github.com/LimitlessSoft/LSCore</RepositoryUrl>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <Version>9.1.4.1</Version>
+    <Version>10.0.0</Version>
     <Description>Package containing contracts used by LSCore.Cache.</Description>
   </PropertyGroup>
   <ItemGroup>
@@ -323,11 +323,16 @@ From within the `tools/version-upgrade/` directory:
 ```bash
 cd tools/version-upgrade
 
-# Patch version bump (e.g., 9.1.4 -> 9.1.5)
+# Patch version bump (e.g., 10.0.0 -> 10.0.1)
 node version-upgrade.js
 
-# Minor version bump (e.g., 9.1.4 -> 9.2.0)
+# Minor version bump (e.g., 10.0.0 -> 10.1.0)
 node version-upgrade.js --upgrade-minor
+
+# Major version bump (e.g., 10.0.0 -> 11.0.0). The major tracks the targeted
+# .NET version, so this also means retargeting every csproj -- read
+# Build-and-Release "Major Releases" before running it.
+node version-upgrade.js --upgrade-major
 ```
 
 The tool will:
