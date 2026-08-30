@@ -157,8 +157,12 @@ Authenticate(identifier, password)
     +-- Look up entity via repository.GetOrDefault(identifier)
     |       null --> throw LSCoreForbiddenException
     |
-    +-- BCrypt.EnhancedVerify(password, entity.Password)
-    |       false --> throw LSCoreForbiddenException
+    +-- VerifyPassword(identifier, password, entity.Password)
+    |       BCrypt.EnhancedVerify        true  --> continue
+    |       BCrypt.Verify (legacy retry) false --> throw LSCoreForbiddenException
+    |                                    true  --> log warning; accept only if
+    |                                              AllowLegacyBCryptHashes, else
+    |                                              throw LSCoreForbiddenException
     |       SaltParseException --> throw LSCoreForbiddenException
     |
     +-- GenerateJwt(identifier, AccessTokenExpirationMinutes)  --> accessToken
@@ -171,13 +175,35 @@ Authenticate(identifier, password)
 
 ### Password Hashing
 
-`LSCoreAuthUserPassHelpers.HashPassword()` uses BCrypt.Net's enhanced hashing with a random work factor between 8 and 12:
+`LSCoreAuthUserPassHelpers.HashPassword()` uses BCrypt.Net's **enhanced** hashing with a fixed work factor, `LSCoreAuthUserPassConfiguration.DefaultPasswordHashWorkFactor` (12):
 
 ```csharp
-BCrypt.Net.BCrypt.EnhancedHashPassword(rawPassword, Random.Shared.Next(8, 12));
+public static string HashPassword(
+    string rawPassword,
+    int workFactor = LSCoreAuthUserPassConfiguration.DefaultPasswordHashWorkFactor
+)
 ```
 
-The random work factor provides minor variation in hash computation time.
+An overload takes the configuration instead and uses its `PasswordHashWorkFactor`. The work factor is validated against BCrypt's accepted range (4-31) and an out-of-range value throws `ArgumentOutOfRangeException`.
+
+Until 9.1.5 the work factor was `Random.Shared.Next(8, 12)`. That was wrong on two counts: 8 is below the commonly recommended minimum of 12, and randomising the cost only made login latency unpredictable -- the per-hash salt already supplies all the randomness BCrypt needs. Raising the default is not a breaking change, because BCrypt encodes the cost inside the hash, so hashes written at 8-11 keep verifying.
+
+#### Enhanced vs. plain BCrypt hashes
+
+The `Enhanced*` methods pre-hash the password with SHA-384 before running BCrypt. That makes them **not interchangeable** with the plain `BCrypt.HashPassword` / `BCrypt.Verify` pair, even though both produce a well-formed `$2a$NN$...` string:
+
+```
+EnhancedVerify(pw, EnhancedHashPassword(pw)) == true
+EnhancedVerify(pw, HashPassword(pw))         == false
+```
+
+Before 10.0.0 that made a user table migrated from plain BCrypt fail every login, indistinguishably from a wrong password: `EnhancedVerify` returned `false`, `Authenticate` threw `LSCoreForbiddenException`, and the `SaltParseException` catch never fired because a plain hash is perfectly well-formed.
+
+`LSCoreAuthUserPassManager.VerifyPassword` now retries a failed `EnhancedVerify` with plain `BCrypt.Verify`. If the retry succeeds the stored hash is from the wrong family, and the manager logs a warning naming the identifier and the fix. The login itself is still rejected unless `LSCoreAuthUserPassConfiguration.AllowLegacyBCryptHashes` is set, which is the escape hatch for migrating an existing table.
+
+Costs of the retry: a failed login where the stored hash is a valid BCrypt hash runs the KDF twice instead of once. Successful logins are unaffected.
+
+The manager takes an optional `ILogger<LSCoreAuthUserPassManager<TEntityIdentifier>>?` as its third constructor parameter (defaulting to `null`, so subclasses that pass only the repository and the configuration still compile). `LSCore.Auth.UserPass.Domain` therefore depends on `Microsoft.Extensions.Logging.Abstractions`.
 
 ---
 

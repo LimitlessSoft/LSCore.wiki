@@ -119,7 +119,7 @@ LSCore/
 | **LSCore.Auth.Key.Contracts** | API-key auth interfaces: `ILSCoreAuthKeyProvider`, `LSCoreAuthKeyConfiguration`, `LSCoreAuthKeyHeaders`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
 | **LSCore.Auth.Key.DependencyInjection** | Middleware and DI wiring for API-key authentication: `LSCoreAuthKeyMiddleware`, `DummyLSCoreAuthKeyProvider`, `Extensions.AddLSCoreAuthKey()` / `UseLSCoreAuthKey()`. |
 | **LSCore.Auth.UserPass.Contracts** | Username/password auth interfaces: `ILSCoreAuthUserPassManager<TEntityIdentifier>`, `ILSCoreAuthUserPassIdentityEntityRepository<TEntityIdentifier>`, `LSCoreAuthUserPassConfiguration`. Depends on `LSCore.Auth.Contracts` and `LSCore.Exceptions`. |
-| **LSCore.Auth.UserPass.Domain** | JWT-based username/password authentication using BCrypt password hashing. Implements `ILSCoreAuthUserPassManager<T>`. Depends on `BCrypt.Net-Next` and `System.IdentityModel.Tokens.Jwt`. |
+| **LSCore.Auth.UserPass.Domain** | JWT-based username/password authentication using BCrypt password hashing. Implements `ILSCoreAuthUserPassManager<T>`. Depends on `BCrypt.Net-Next`, `Microsoft.Extensions.Logging.Abstractions` and `System.IdentityModel.Tokens.Jwt`. |
 | **LSCore.Auth.UserPass.DependencyInjection** | DI wiring and middleware for UserPass auth: `LSCoreAuthUserPassMiddleware`, `Extensions.AddLSCoreAuthUserPass<>()` / `UseLSCoreAuthUserPass<>()`. Configures JWT Bearer authentication. Depends on `Microsoft.AspNetCore.Authentication.JwtBearer`. |
 | **LSCore.Auth.Role.Contracts** | Role-based auth interfaces: `ILSCoreAuthRoleEntity`, `ILSCoreAuthRoleIdentityEntityRepository`, `ILSCoreAuthRoleManager`, `LSCoreAuthRoleAttribute`. |
 | **LSCore.Auth.Role.Domain** | Implementation of `ILSCoreAuthRoleManager`. |
@@ -210,6 +210,7 @@ Each module that follows the three-layer pattern has this internal structure:
 | `Microsoft.AspNetCore.Authentication` (2.3.0) | LSCore.Auth.Contracts |
 | `Microsoft.AspNetCore.Authentication.JwtBearer` (9.0.2) | LSCore.Auth.UserPass.DependencyInjection |
 | `BCrypt.Net-Next` (4.0.3) | LSCore.Auth.UserPass.Domain |
+| `Microsoft.Extensions.Logging.Abstractions` (9.0.2) | LSCore.Auth.UserPass.Domain |
 | `System.IdentityModel.Tokens.Jwt` (8.6.0) | LSCore.Auth.UserPass.Domain |
 | `Microsoft.EntityFrameworkCore` (9.0.0) | LSCore.Repository.Contracts |
 | `Microsoft.Extensions.Configuration.Abstractions` (9.0.0) | LSCore.Repository.Contracts |
