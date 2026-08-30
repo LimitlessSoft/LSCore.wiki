@@ -206,12 +206,13 @@ Authenticate(identifier, password)
     |       null --> throw LSCoreForbiddenException
     |
     +-- VerifyPassword(identifier, password, entity.Password)
+    |       stored hash null/blank       --> throw LSCoreForbiddenException
     |       BCrypt.EnhancedVerify        true  --> continue
     |       BCrypt.Verify (legacy retry) false --> throw LSCoreForbiddenException
     |                                    true  --> log warning; accept only if
     |                                              AllowLegacyBCryptHashes, else
     |                                              throw LSCoreForbiddenException
-    |       SaltParseException --> throw LSCoreForbiddenException
+    |       unusable hash (see below)    --> throw LSCoreForbiddenException
     |
     +-- IssueTokens(entity.Identifier)
             |
@@ -293,6 +294,22 @@ Before 10.0.0 that made a user table migrated from plain BCrypt fail every login
 Costs of the retry: a failed login where the stored hash is a valid BCrypt hash runs the KDF twice instead of once. Successful logins are unaffected.
 
 The manager takes an optional `ILogger<LSCoreAuthUserPassManager<TEntityIdentifier>>?` as its third constructor parameter (defaulting to `null`, so subclasses that pass only the repository and the configuration still compile). `LSCore.Auth.UserPass.Domain` therefore depends on `Microsoft.Extensions.Logging.Abstractions`.
+
+#### Unusable stored hashes
+
+`Authenticate` used to catch only `SaltParseException`, on the assumption that it is what BCrypt.Net raises for a stored value that is not a hash. It raises three more:
+
+| Stored value | BCrypt.Net throws |
+|--------------|-------------------|
+| `""` | `ArgumentException` |
+| `null` | `ArgumentNullException` |
+| `"$2a$"` | `IndexOutOfRangeException` |
+| `"$2a$12$"` | `ArgumentOutOfRangeException` |
+| whitespace, plaintext, wrong version/cost, non-BCrypt formats | `SaltParseException` |
+
+A user row with a blank or truncated password column therefore surfaced as a server fault instead of a failed login. `VerifyPassword` now short-circuits a null or blank stored hash and catches `SaltParseException or ArgumentException or IndexOutOfRangeException` (`ArgumentNullException` and `ArgumentOutOfRangeException` both derive from `ArgumentException`), so every unusable hash yields `LSCoreForbiddenException`.
+
+Note that a truncated or over-long *body* -- `$2a$12$` followed by the wrong number of base64 characters -- does not throw at all; BCrypt.Net simply returns `false`.
 
 ---
 
