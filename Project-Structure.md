@@ -132,7 +132,7 @@ LSCore/
 
 | Project | Purpose |
 |---|---|
-| **LSCore.Repository.Contracts** | Repository interfaces and base entity types: `ILSCoreRepositoryBase<TEntity>`, `ILSCoreDbContext`, `ILSCoreEntity`, `ILSCoreEntityBase`, `ILSCoreEntityMap`, `LSCoreEntity` (base class with `Id`, `IsActive`, `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`). Depends on Entity Framework Core 9.0.0. |
+| **LSCore.Repository.Contracts** | Repository interfaces and base entity types: `ILSCoreRepositoryBase<TEntity>`, `ILSCoreDbContext`, `ILSCoreEntity`, `ILSCoreEntityBase`, `ILSCoreEntityMap`, `ILSCoreCurrentUserProvider`, `LSCoreEntity` (base class with `Id`, `IsActive`, `CreatedAt`, `CreatedBy`, `UpdatedAt`, `UpdatedBy`). Depends on Entity Framework Core 9.0.0. |
 | **LSCore.Repository** | Generic repository implementation: `LSCoreRepositoryBase<TEntity>` with CRUD, soft-delete, and hard-delete. `LSCoreDbContext`, `LSCoreEntityMap`, extension methods. Depends on `LSCore.Repository.Contracts` and `LSCore.Exceptions`. |
 
 ### Object Mapping

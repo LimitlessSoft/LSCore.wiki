@@ -56,12 +56,60 @@ Source: `/src/LSCore.Repository/LSCore.Repository/LSCoreRepositoryBase.cs`
 ### Constructor
 
 ```csharp
-public class LSCoreRepositoryBase<TEntity>(ILSCoreDbContext dbContext)
-    : ILSCoreRepositoryBase<TEntity>
+public class LSCoreRepositoryBase<TEntity>(
+    ILSCoreDbContext dbContext,
+    ILSCoreCurrentUserProvider? currentUserProvider = null,
+    TimeProvider? timeProvider = null
+) : ILSCoreRepositoryBase<TEntity>
     where TEntity : LSCoreEntity
 ```
 
-Uses C# 12 primary constructor syntax. The `dbContext` parameter is captured and used throughout the class without being stored as a separate field. The generic constraint `where TEntity : LSCoreEntity` (not the interface `ILSCoreEntity`) ensures the repository works with the concrete base class.
+Uses C# 12 primary constructor syntax. The parameters are captured and used throughout the class without being stored as separate fields. The generic constraint `where TEntity : LSCoreEntity` (not the interface `ILSCoreEntity`) ensures the repository works with the concrete base class.
+
+Both extra parameters are optional, so an existing `MyRepository(ILSCoreDbContext dbContext) : LSCoreRepositoryBase<MyEntity>(dbContext)` keeps compiling and behaving as before.
+
+Two protected members read them, and either can be overridden instead of injected:
+
+```csharp
+protected virtual DateTime UtcNow =>
+    (timeProvider ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+
+protected virtual long? CurrentUserId => currentUserProvider?.CurrentUserId;
+```
+
+### The current user seam
+
+`ILSCoreCurrentUserProvider` (in `LSCore.Repository.Contracts`) is what lets the repository maintain `CreatedBy` and `UpdatedBy`:
+
+```csharp
+public interface ILSCoreCurrentUserProvider
+{
+    long? CurrentUserId { get; }
+}
+```
+
+The repository layer has no notion of authentication, and `LSCore.Repository` deliberately does not reference `LSCore.Auth` -- the two modules compose in the consuming application instead. With LSCore.Auth, the implementation is a few lines over the scoped `LSCoreAuthContextEntity<long>`:
+
+```csharp
+public class CurrentUserProvider(LSCoreAuthContextEntity<long> authContext)
+    : ILSCoreCurrentUserProvider
+{
+    public long? CurrentUserId => authContext.IsAuthenticated ? authContext.Identifier : null;
+}
+```
+
+Register it (`services.AddScoped<ILSCoreCurrentUserProvider, CurrentUserProvider>()`) and take it in the derived repository's constructor:
+
+```csharp
+public class UserRepository(ILSCoreDbContext dbContext, ILSCoreCurrentUserProvider currentUser)
+    : LSCoreRepositoryBase<UserEntity>(dbContext, currentUser), IUserRepository;
+```
+
+When no provider is supplied, or when it returns `null` (an unauthenticated request, a background job), the `*By` fields are left untouched and the caller owns them, exactly as before this seam existed.
+
+### The clock seam
+
+`timeProvider` defaults to `TimeProvider.System`, so `UtcNow` is real time in production. Passing a fake `TimeProvider` makes `CreatedAt`/`UpdatedAt` exactly assertable in tests instead of range-checked.
 
 ### Read Operations
 
@@ -89,11 +137,16 @@ public virtual void Insert(TEntity entity) => Insert([entity]);
 public virtual void Insert(IEnumerable<TEntity> entities)
 {
     var lsCoreEntities = entities.ToList();
+    var now = UtcNow;
+    var currentUserId = CurrentUserId;
 
     foreach (var entity in lsCoreEntities)
     {
-        entity.CreatedAt = DateTime.UtcNow;
+        entity.CreatedAt = now;
         entity.IsActive = true;
+
+        if (currentUserId.HasValue && entity.CreatedBy == default)
+            entity.CreatedBy = currentUserId.Value;
     }
 
     dbContext.Set<TEntity>().AddRange(lsCoreEntities);
@@ -102,9 +155,10 @@ public virtual void Insert(IEnumerable<TEntity> entities)
 ```
 
 - The single-entity overload delegates to the batch overload using a collection expression (`[entity]`).
-- `CreatedAt` is always overwritten to `DateTime.UtcNow` regardless of any value the caller may have set.
+- `CreatedAt` is always overwritten to `UtcNow` regardless of any value the caller may have set.
 - `IsActive` is always forced to `true` on insert.
-- `CreatedBy` is **not** set automatically -- the caller must set it before calling `Insert`.
+- `CreatedBy` is stamped from `CurrentUserId` **only if the caller left it at `0`**. A value the caller assigned wins, because inserting on behalf of someone other than the current user (imports, admin-created records) is legitimate, and callers had to set the field themselves before the provider existed.
+- All entities in one call share a single timestamp, taken once before the loop.
 - `SaveChanges()` is called immediately. There is no unit-of-work batching across multiple repository calls.
 
 ### Update Operations
@@ -115,9 +169,16 @@ public virtual void Update(TEntity entity) => Update([entity]);
 public virtual void Update(IEnumerable<TEntity> entities)
 {
     var lsCoreEntities = entities.ToList();
+    var now = UtcNow;
+    var currentUserId = CurrentUserId;
 
     foreach (var entity in lsCoreEntities)
-        entity.UpdatedAt = DateTime.UtcNow;
+    {
+        entity.UpdatedAt = now;
+
+        if (currentUserId.HasValue)
+            entity.UpdatedBy = currentUserId.Value;
+    }
 
     dbContext.Set<TEntity>().UpdateRange(lsCoreEntities);
     dbContext.SaveChanges();
@@ -125,7 +186,7 @@ public virtual void Update(IEnumerable<TEntity> entities)
 ```
 
 - Same delegation pattern: single routes to batch.
-- Only `UpdatedAt` is set automatically. `UpdatedBy` must be set by the caller.
+- `UpdatedAt` and, when a current user is available, `UpdatedBy` are set automatically. Unlike `CreatedBy`, `UpdatedBy` is always overwritten: it carries the *previous* writer's identifier, so there is no caller-assigned value to preserve -- it always describes the write happening now.
 - Uses EF Core's `UpdateRange`, which marks all properties as modified.
 
 ### UpdateOrInsert
@@ -152,20 +213,25 @@ public virtual void SoftDelete(IEnumerable<long> ids) =>
 
 public virtual void SoftDelete(IEnumerable<TEntity> entities)
 {
+    var now = UtcNow;
+    var currentUserId = CurrentUserId;
+
     foreach (var entity in entities)
     {
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedAt = now;
         entity.IsActive = false;
+
+        if (currentUserId.HasValue)
+            entity.UpdatedBy = currentUserId.Value;
     }
 
     dbContext.SaveChanges();
 }
 ```
 
-- Soft delete sets `IsActive = false` and updates `UpdatedAt`.
+- Soft delete sets `IsActive = false` and updates `UpdatedAt`, and `UpdatedBy` when a current user is available.
 - The `SoftDelete(long id)` overload calls `Get(id)`, which throws `LSCoreNotFoundException` if the record does not exist or is already inactive. This means you cannot soft-delete an already-soft-deleted record through this path.
 - The `SoftDelete(IEnumerable<long> ids)` overload queries the DbSet directly by ID without filtering on `IsActive`. This means it **can** soft-delete already-inactive records (it queries `Where(x => ids.Contains(x.Id))` without the `IsActive` check). This is an intentional difference -- the batch-by-IDs path is used for bulk operations where re-deactivating is harmless.
-- `UpdatedBy` is not set automatically during soft delete.
 
 ### Hard Delete
 
@@ -219,6 +285,7 @@ public abstract class LSCoreEntityMap<TEntity> : ILSCoreEntityMap<TEntity>
     {
         entityTypeBuilder.HasKey(x => x.Id);
         entityTypeBuilder.Property(x => x.CreatedAt).IsRequired();
+        entityTypeBuilder.Property(x => x.CreatedBy).IsRequired();
         entityTypeBuilder.Property(x => x.IsActive).IsRequired();
         entityTypeBuilder.Property(x => x.UpdatedAt).IsRequired(false);
         entityTypeBuilder.Property(x => x.UpdatedBy).IsRequired(false);
@@ -239,15 +306,16 @@ public abstract class LSCoreEntityMap<TEntity> : ILSCoreEntityMap<TEntity>
 |-------|--------------|
 | `Id` | `HasKey(x => x.Id)` -- primary key |
 | `CreatedAt` | `IsRequired()` |
+| `CreatedBy` | `IsRequired()` |
 | `IsActive` | `IsRequired()` |
 | `UpdatedAt` | `IsRequired(false)` -- nullable |
 | `UpdatedBy` | `IsRequired(false)` -- nullable |
 
-Note that `CreatedBy` is **not** mapped in `MapDefaultFields`. This means EF Core's conventions will handle it (typically mapped as a required `long` column). If you need a different configuration for `CreatedBy`, you must configure it in your `Mapper` override.
+`CreatedBy` is mapped explicitly rather than left to EF Core's convention for a non-nullable `long`, so the default mapping states the same thing for both `*By` fields. If you need a different configuration for it, configure it in your `Mapper` override.
 
 ### Suppressing Default Mapping
 
-Passing `true` to the `suppressDefaultMapping` constructor parameter skips `MapDefaultFields` entirely. This gives full control when the standard mapping does not fit (for example, a composite key, or a different primary key type). When suppressed, the consumer is responsible for mapping all fields, including `Id`, `CreatedAt`, `IsActive`, `UpdatedAt`, and `UpdatedBy`.
+Passing `true` to the `suppressDefaultMapping` constructor parameter skips `MapDefaultFields` entirely. This gives full control when the standard mapping does not fit (for example, a composite key, or a different primary key type). When suppressed, the consumer is responsible for mapping all fields, including `Id`, `CreatedAt`, `CreatedBy`, `IsActive`, `UpdatedAt`, and `UpdatedBy`.
 
 ### Generic Constraint Difference
 
