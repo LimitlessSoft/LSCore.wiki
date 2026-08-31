@@ -1,6 +1,6 @@
 **[Home](Home)**
 
-[Public Wiki](https://github.com/LimitlessSoft/LSCore-docs/wiki)
+[Public Docs](https://core.wiki.limitlesssoft.com)
 
 ---
 

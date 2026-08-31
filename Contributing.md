@@ -351,43 +351,53 @@ The tool will:
 
 ---
 
-## Updating the Wiki
+## Updating the Documentation
 
-LSCore documentation is split across two GitHub wikis:
+LSCore documentation is split in two, and the halves are **not** the same kind of thing:
 
-| Wiki | Visibility | Content | URL |
+| Docs | Visibility | Content | Where it lives |
 |---|---|---|---|
-| **LSCore** (private) | Repo members only | Architecture, internals, contributing, build/release | https://github.com/LimitlessSoft/LSCore/wiki |
-| **LSCore-docs** (public) | Everyone | Usage docs, getting started, API reference, samples | https://github.com/LimitlessSoft/LSCore-docs/wiki |
+| **LSCore wiki** (private) | Repo members only | Architecture, internals, contributing, build/release | https://github.com/LimitlessSoft/LSCore/wiki |
+| **Public docs site** | Everyone | Usage docs, getting started, API reference, samples | https://core.wiki.limitlesssoft.com |
+
+The public half used to be a wiki and no longer is. `LSCore-docs/wiki` still exists but is a stub
+that only redirects to the site -- editing it publishes nothing. The site is a Jekyll build served
+by GitHub Pages from `docs/` in the `LSCore-docs` **repository**, on the custom domain in
+`docs/CNAME` (`limitlesssoft.github.io/LSCore-docs` redirects there).
 
 ### How to Edit
 
-Both wikis are Git repos. Clone, edit, commit, push:
-
 ```bash
-# Private wiki
+# Private wiki -- a wiki Git repo, pages at the top level
 git clone git@github.com:LimitlessSoft/LSCore.wiki.git
 cd LSCore.wiki
 # edit files...
 git add -A && git commit -m "Update X docs" && git push
 
-# Public wiki
-git clone git@github.com:LimitlessSoft/LSCore-docs.wiki.git
-cd LSCore-docs.wiki
+# Public docs -- an ordinary repo, pages under docs/ with Jekyll front matter
+git clone git@github.com:LimitlessSoft/LSCore-docs.git
+cd LSCore-docs/docs
 # edit files...
 git add -A && git commit -m "Update X docs" && git push
 ```
 
-### Keeping Wikis in Sync
+Public pages carry Jekyll front matter (`layout`, `title`, `nav_order`); keep it when editing, and
+copy it from a sibling page when adding one, or the page will not appear in the site navigation.
+Pushing to the default branch republishes the site.
 
-Every time you update the private wiki, consider whether the change also affects the public wiki. Common cases:
+### Keeping the Two in Sync
 
-- **New module added** -- add internal docs to private wiki AND public usage docs to public wiki
+Every time you update the private wiki, consider whether the change also affects the public site. Common cases:
+
+- **New module added** -- add internal docs to the wiki AND public usage docs to the site
 - **API change** (renamed method, changed signature, new parameter) -- update both the internal implementation docs and the public usage docs
-- **Architecture or convention change** -- update private wiki; if it changes how consumers use the library, update public wiki too
-- **Bug fix or internal refactor with no API change** -- private wiki only
+- **Architecture or convention change** -- update the wiki; if it changes how consumers use the library, update the site too
+- **Bug fix or internal refactor with no API change** -- wiki only
+- **Release with a new target framework** -- the public pages state the target framework and current
+  version in prose ("targets **.NET 10.0** (version 10.0.0 at time of writing)"); these go stale
+  silently, so sweep them on every major
 
-When in doubt, update both. The public wiki should always reflect what consumers need to know.
+When in doubt, update both. The public site should always reflect what consumers need to know.
 
 ---
 

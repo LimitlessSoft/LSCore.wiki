@@ -2,7 +2,7 @@
 
 Internal documentation for LSCore contributors and maintainers.
 
-For public documentation, see the [public wiki](https://github.com/LimitlessSoft/LSCore-docs/wiki).
+For public documentation, see the [public docs site](https://core.wiki.limitlesssoft.com).
 
 ---
 
