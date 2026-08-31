@@ -216,6 +216,15 @@ gh release create vX.Y.Z --title "vX.Y.Z" --notes "[Release logs](<URL the scrip
 
 See [Release discussions](#release-discussions) for what that script does.
 
+Then write what actually changed into both:
+
+```bash
+bash .claude/skills/release/scripts/release-notes.sh X.Y.Z            # preview
+bash .claude/skills/release/scripts/release-notes.sh X.Y.Z --apply    # write both
+```
+
+See [Release notes](#release-notes).
+
 ### 5. Refresh the public docs
 
 The public site states the current version and target framework in prose -- "targets **.NET 10.0**
@@ -289,6 +298,33 @@ once their categories were removed.
 
 The script resolves its target category as `LSCORE_RELEASE_CATEGORY`, then `Releases`, then
 `General`, so a release is never blocked on a category that has been renamed or removed.
+
+---
+
+## Release notes
+
+A release used to ship with notes consisting of one "Release logs" link, which said nothing about
+what changed. `release-notes.sh` assembles them from the pull requests merged since the previous
+tag -- every PR title is already a serviceable one-line description -- and writes them to the
+GitHub release **and** the release discussion body, so the two never disagree.
+
+Entries are grouped **Features / Fixes / Internal**, sorted by PR number, with a footer linking the
+label view and a `compare` changelog. Grouping is decided per pull request, in order:
+
+1. an `internal` label on the PR forces it into Internal;
+2. a branch named for test, CI, skill or release plumbing is Internal;
+3. otherwise it is consumer-facing only if it touched a publishable project (`src/LSCore*`) --
+   changes confined to `src/SampleApps`, `tests/` or `.github/` are not.
+
+Both signals are needed because neither is sufficient alone. The .NET 10 upgrade (#221) touched
+**only csprojs**, so a rule keyed on changed `.cs` files would have hidden the single most
+consumer-visible change of the release; the CI pull request (#205) touched **nine `.cs` files**
+under `src/LSCore*`, so a rule keyed on paths alone filed test scaffolding under Features.
+
+When a pull request still lands in the wrong group, label it `internal` rather than editing the
+notes by hand -- a later run overwrites hand edits.
+
+The version bump and the release merge are dropped; they are mechanics, not changes.
 
 ---
 
