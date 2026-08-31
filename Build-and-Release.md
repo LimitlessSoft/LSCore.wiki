@@ -216,7 +216,24 @@ gh release create vX.Y.Z --title "vX.Y.Z" --notes "[Release logs](<URL the scrip
 
 See [Release discussions](#release-discussions) for what that script does.
 
-### 5. Open the next advance branch
+### 5. Refresh the public docs
+
+The public site states the current version and target framework in prose -- "targets **.NET 10.0**
+(version 10.0.0 at time of writing)", "currently `10.0.0`", the per-package version tables, the SDK
+prerequisite link. Nothing enforces any of it, so it goes stale silently: the site still advertised
+.NET 9 and 9.1.4.1 after 10.0.0 shipped, and `Exceptions.md` had drifted to 9.1.5 while its
+neighbours still said 9.1.4.1.
+
+```bash
+bash .claude/skills/release/scripts/sync-public-docs.sh X.Y.Z            # show the diff
+bash .claude/skills/release/scripts/sync-public-docs.sh X.Y.Z --apply --push
+```
+
+It clones `LSCore-docs`, rewrites the prose and prints the diff. Without `--apply` it writes
+nothing, so the diff is reviewed before the site moves; `--push` republishes, and Pages rebuilds
+from the default branch. See [Public docs sweep](#public-docs-sweep).
+
+### 6. Open the next advance branch
 
 ```bash
 git checkout main && git pull
@@ -272,6 +289,34 @@ once their categories were removed.
 
 The script resolves its target category as `LSCORE_RELEASE_CATEGORY`, then `Releases`, then
 `General`, so a release is never blocked on a category that has been renamed or removed.
+
+---
+
+## Public docs sweep
+
+`sync-public-docs.sh` rewrites a version token only when that token is **exactly a version this
+repository has released** -- the set is read from its own `v*` tags. That is what keeps third-party
+versions on the same pages intact (`FluentValidation` 11.11.0, `Newtonsoft.Json` 13.0.3 both sit two
+lines from LSCore's own version in `Validation.md`), and it stops `9.0.1` from eating the `9.0.12`
+next to it.
+
+Framework mentions -- `.NET <n>`, `net<n>.0`, `dotnet/<n>.0` -- are replaced by **whole match**,
+not by anchoring on the old major. Anchoring looks like the obvious approach and is wrong here: the
+repository still carries `v1.x` tags, so major `1` matched the prefix of `.NET 10.0` and turned it
+into `.NET 100.0`, then `.NET 1000.0` on the next run. Whole-match replacement is idempotent, so
+sweeping twice at the same version is a no-op.
+
+Prose that deliberately names an older release is protected with a marker:
+
+```markdown
+<!-- version-sweep:ignore start -->
+The 9.1.x line remains on NuGet and continues to target `net9.0`.
+<!-- version-sweep:ignore end -->
+```
+
+The upgrade note on the docs landing page is wrapped this way. Without it the sweep would rewrite
+the very versions that note exists to talk about -- anything that must keep naming an old release
+needs the marker.
 
 ---
 

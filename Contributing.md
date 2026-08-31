@@ -393,9 +393,10 @@ Every time you update the private wiki, consider whether the change also affects
 - **API change** (renamed method, changed signature, new parameter) -- update both the internal implementation docs and the public usage docs
 - **Architecture or convention change** -- update the wiki; if it changes how consumers use the library, update the site too
 - **Bug fix or internal refactor with no API change** -- wiki only
-- **Release with a new target framework** -- the public pages state the target framework and current
-  version in prose ("targets **.NET 10.0** (version 10.0.0 at time of writing)"); these go stale
-  silently, so sweep them on every major
+- **Release** -- the public pages state the target framework and current version in prose; this is
+  swept automatically by `sync-public-docs.sh` at [step 5 of the release](Build-and-Release#5-refresh-the-public-docs),
+  so it is not a manual step. Prose that must keep naming an older release needs a
+  `<!-- version-sweep:ignore -->` marker around it
 
 When in doubt, update both. The public site should always reflect what consumers need to know.
 
